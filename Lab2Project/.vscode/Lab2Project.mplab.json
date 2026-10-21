@@ -32,12 +32,6 @@
                 {
                     "include": "**/*",
                     "exclude": "**/@(build|_build|out|cmake|.vscode)/**/*"
-                },
-                {
-                    "exclude": "PIC32_SPI_HAL_Starter.c"
-                },
-                {
-                    "exclude": "PIC32_SPI_HAL.h"
                 }
             ]
         }
