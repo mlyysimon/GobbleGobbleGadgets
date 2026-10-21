@@ -39,8 +39,8 @@ typedef enum {
 } SPI_Clock_t;
 
 typedef enum { 
-    SPI_SECOND_EDGE = 0 
-    SPI_FIRST_EDGE = 1, 
+    SPI_SECOND_EDGE = 0,
+    SPI_FIRST_EDGE = 1
 } SPI_ActiveEdge_t;
 
 typedef enum { 
