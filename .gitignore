@@ -1,1 +1,10 @@
+# macOS metadata
 .DS_Store
+
+# MPLAB generated build files
+**/_build/
+**/out/
+
+# Temporary editor files
+*.swp
+*~
