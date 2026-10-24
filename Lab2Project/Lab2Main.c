@@ -41,6 +41,7 @@
 //	Function Prototypes
 int main(void);
 
+# if 0
 int main(void) {
 
     // Disable the analog function for SPI pins
@@ -109,6 +110,7 @@ int main(void) {
         for (volatile int i = 0; i < 400; i++);
     } 
 }
+# endif // disable Part 2 & 3 main()
 
 
 
