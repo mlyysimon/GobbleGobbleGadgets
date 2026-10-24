@@ -57,8 +57,9 @@ int main(void) {
     
     while(1)
     {
-        LED1 = SW1;    //LED1 turns on when SW1 is pressed
-        LED2 = SW2;    //LED2 turns on when SW2 is pressed
+        LED1 = 1;
+        LED1 = 0;
+
     }
 
 }

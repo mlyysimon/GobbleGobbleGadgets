@@ -3,9 +3,11 @@
     "configurations": [
         {
             "name": "default",
-            "id": "conf1",
+            "id": "",
             "device": "PIC32MX170F256B",
             "imagePath": "./out/Lab2Project/default.elf",
+            "toolProperties": "default-tool-base",
+            "tool": "Snap",
             "packs": [
                 {
                     "name": "PIC32MX_DFP",
@@ -22,6 +24,11 @@
             "name": "default-XC32",
             "type": "toolchain",
             "provider": "microchip.toolchains:xc32@6.00",
+            "properties": {}
+        },
+        {
+            "name": "default-tool-base",
+            "type": "tool",
             "properties": {}
         }
     ],
