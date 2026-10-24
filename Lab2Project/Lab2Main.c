@@ -48,7 +48,7 @@ int main(void);
 
 
 int main(void) {
-    
+
     // Disable the analog function for SPI pins
     ANSELAbits.ANSA0 = 0;       // Set RA0 (SS) as digital
     ANSELAbits.ANSA1 = 0;       // Set RA1 (SDO) as digital 
@@ -80,32 +80,32 @@ int main(void) {
     // Configure SPI1CON for 8-bit master mode
     SPI1CONbits.MSTEN = 1;      // Enable master mode
     SPI1CONbits.CKP = 1;        // Clock idle state is high
-    SPI1CONbits.CKE = 0;        // Data changes on transition from idle to active clock state
+    SPI1CONbits.CKE = 0;        // Data changes on idle-to-active clock transition
     SPI1CONbits.MODE16 = 0;     // 8-bit mode
     SPI1CONbits.MODE32 = 0;
-    SPI1CONbits.MSSEN = 1;      // Enable slave select support
-    SPI1CONbits.FRMPOL = 0;     // slave select polarity (active low)
-    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as the SPI clock source
+    SPI1CONbits.MSSEN = 1;      // Enable automatic slave select
+    SPI1CONbits.FRMPOL = 0;     // Active-low frame polarity
+    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as SPI clock source
+    SPI1CONbits.FRMEN = 0;      // Disable framed SPI mode
+    SPI1CONbits.DISSDI = 1;     // Disable SPI data input
+    SPI1CONbits.SIDL = 0;       // Continue operating in Idle mode
 
     // Turn on the SPI device after configuration
     SPI1CONbits.ON = 1;
 
     // Write "ME218a" to SPI BUF
-    SPI1BUF = 'M';
-    SPI1BUF = 'E';
-    SPI1BUF = '2';
-    SPI1BUF = '1';
-    SPI1BUF = '8';
-    SPI1BUF = 'a';
+    while (1) {
+        SPI1BUF = 'M';
+        SPI1BUF = 'E';
+        SPI1BUF = '2';
+        SPI1BUF = '1';
+        SPI1BUF = '8';
+        SPI1BUF = 'a';
 
-    // Wait until the shift register is empty and the transfer buffer is empty
-    while (SPI1STATbits.SRMT == 0 || SPI1STATbits.SPITBE == 0);
-    for (volatile int i = 0; i < 400; i++);
-
-    while(1) {
-        
-    }
-
+        // Wait until the shift register is empty and the transfer buffer is empty
+        while (SPI1STATbits.SRMT == 0 || SPI1STATbits.SPITBE == 0);
+        for (volatile int i = 0; i < 400; i++);
+    } 
 }
 
 
