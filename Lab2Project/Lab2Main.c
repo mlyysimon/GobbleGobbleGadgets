@@ -41,12 +41,6 @@
 //	Function Prototypes
 int main(void);
 
-#define LED1        LATBbits.LATB2
-#define LED2        LATBbits.LATB3
-#define SW1         PORTAbits.RA2
-#define SW2         PORTAbits.RA3
-
-
 int main(void) {
 
     // Disable the analog function for SPI pins
@@ -77,9 +71,9 @@ int main(void) {
     // Clear the SPIROV (Receive Overflow) flag
     SPI1STATbits.SPIROV = 0;
 
-    // Configure SPI1CON for 8-bit master mode
+    // Configure SPI1CON for 16-bit master mode
     SPI1CONbits.MSTEN = 1;      // Enable master mode
-    SPI1CONbits.MODE16 = 0;     // 8-bit mode
+    SPI1CONbits.MODE16 = 1;     // 16-bit mode
     SPI1CONbits.MODE32 = 0;
     SPI1CONbits.FRMEN = 0;      // Disable framed SPI mode
 
@@ -96,15 +90,20 @@ int main(void) {
     // Turn on the SPI device after configuration
     SPI1CONbits.ON = 1;
 
-    // Write "ME218a" to SPI BUF
-    while (1) {
-        SPI1BUF = 'M';
-        SPI1BUF = 'E';
-        SPI1BUF = '2';
-        SPI1BUF = '1';
-        SPI1BUF = '8';
-        SPI1BUF = 'a';
+    uint16_t message[] = {
+            0x004D, 0x0045, 0x0032, 0x0031, 0x0038, 
+            0x804D, 0x8045, 0x8032, 0x8031, 0x8038
+        };
 
+    // Transmission
+    while (1) {
+
+        for (int i = 0; i < 10; i++) {
+            // Wait until the transmit buffer is not full before writing
+            while (SPI1STATbits.SPITBF == 1);
+            SPI1BUF = message[i];
+        }
+        
         // Wait until the shift register is empty and the transfer buffer is empty
         while (SPI1STATbits.SRMT == 0 || SPI1STATbits.SPITBE == 0);
         for (volatile int i = 0; i < 400; i++);
