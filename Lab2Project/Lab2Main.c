@@ -79,14 +79,17 @@ int main(void) {
 
     // Configure SPI1CON for 8-bit master mode
     SPI1CONbits.MSTEN = 1;      // Enable master mode
-    SPI1CONbits.CKP = 1;        // Clock idle state is high
-    SPI1CONbits.CKE = 0;        // Data changes on idle-to-active clock transition
     SPI1CONbits.MODE16 = 0;     // 8-bit mode
     SPI1CONbits.MODE32 = 0;
+    SPI1CONbits.FRMEN = 0;      // Disable framed SPI mode
+
+    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as SPI clock source
+    SPI1CONbits.CKP = 1;        // Clock idle state is high
+    SPI1CONbits.CKE = 0;        // Data changes on idle-to-active clock transition
+
     SPI1CONbits.MSSEN = 1;      // Enable automatic slave select
     SPI1CONbits.FRMPOL = 0;     // Active-low frame polarity
-    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as SPI clock source
-    SPI1CONbits.FRMEN = 0;      // Disable framed SPI mode
+    
     SPI1CONbits.DISSDI = 1;     // Disable SPI data input
     SPI1CONbits.SIDL = 0;       // Continue operating in Idle mode
 
