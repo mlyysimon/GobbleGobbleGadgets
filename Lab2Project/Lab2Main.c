@@ -48,18 +48,62 @@ int main(void);
 
 
 int main(void) {
-    /*Configure tri-state registers*/
-    TRISAbits.TRISA2 = 1;   //SW1 as input
-    TRISAbits.TRISA3 = 1;   //SW2 as input
-     
-    TRISBbits.TRISB2 = 0;   //LED1 as output
-    TRISBbits.TRISB3 = 0;   //LED2 as output
     
-    while(1)
-    {
-        LED1 = 1;
-        LED1 = 0;
+    // Disable the analog function for SPI pins
+    ANSELAbits.ANSA0 = 0;       // Set RA0 (SS) as digital
+    ANSELAbits.ANSA1 = 0;       // Set RA1 (SDO) as digital 
+    ANSELBbits.ANSB14 = 0;      // Set RB14 (SCK) as digital
 
+    TRISAbits.TRISA0 = 0;       // RA0 (SS) as output
+    TRISAbits.TRISA1 = 0;       // RA1 (SDO) as output
+    TRISBbits.TRISB14 = 0;      // RB14 (SCK) as output
+
+    // Map the SDOx and SSx outputs
+    RPA0R = 0b0011;             // Set RA0 as SS output
+    RPA1R = 0b0011;             // Set RA1 as SDO output
+
+    // Turn off the SPI device before further configuration
+    SPI1CONbits.ON = 0;
+
+    // Clear the receive buffer
+    (void) SPI1BUF;
+
+    // Set the ENHBUF bit to enable the enhanced buffer mode
+    SPI1CONbits.ENHBUF = 1;
+
+    // Configure the baud rate 
+    SPI1BRG = 999;              // Using Fpbclk = 20 MHz, desired SPI clock = 10 kHz
+
+    // Clear the SPIROV (Receive Overflow) flag
+    SPI1STATbits.SPIROV = 0;
+
+    // Configure SPI1CON for 8-bit master mode
+    SPI1CONbits.MSTEN = 1;      // Enable master mode
+    SPI1CONbits.CKP = 1;        // Clock idle state is high
+    SPI1CONbits.CKE = 0;        // Data changes on transition from idle to active clock state
+    SPI1CONbits.MODE16 = 0;     // 8-bit mode
+    SPI1CONbits.MODE32 = 0;
+    SPI1CONbits.MSSEN = 1;      // Enable slave select support
+    SPI1CONbits.FRMPOL = 0;     // slave select polarity (active low)
+    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as the SPI clock source
+
+    // Turn on the SPI device after configuration
+    SPI1CONbits.ON = 1;
+
+    // Write "ME218a" to SPI BUF
+    SPI1BUF = 'M';
+    SPI1BUF = 'E';
+    SPI1BUF = '2';
+    SPI1BUF = '1';
+    SPI1BUF = '8';
+    SPI1BUF = 'a';
+
+    // Wait until the shift register is empty and the transfer buffer is empty
+    while (SPI1STATbits.SRMT == 0 || SPI1STATbits.SPITBE == 0);
+    for (volatile int i = 0; i < 400; i++);
+
+    while(1) {
+        
     }
 
 }
