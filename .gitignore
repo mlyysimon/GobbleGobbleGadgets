@@ -5,6 +5,12 @@
 **/_build/
 **/out/
 
+# Local MPLAB settings (specific to my hardware)
+**/.vscode/*.mplab-local.json
+
+# Local VS Code settings (specific to my computer)
+**/.vscode/settings.json
+
 # Temporary editor files
 *.swp
 *~
