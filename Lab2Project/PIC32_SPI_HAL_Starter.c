@@ -38,7 +38,7 @@ static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase);
 static bool isClockStateLegal( SPI_Clock_t WhichState);
 static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge);
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth);
-int main(void);
+// int main(void); test harness code
 
 /*---------------------------- Module Variables ---------------------------*/
   // these will allow us to reference both SPI1 & SPI2 through these pointers
@@ -895,7 +895,7 @@ static bool isXferWidthLegal(SPI_XferWidth_t DataWidth)
   return (DataWidth == SPI_8BIT || DataWidth == SPI_16BIT || DataWidth == SPI_32BIT);
 }
 
-
+#if 0
 /*------------------------------ Test Harness Code ------------------------------*/
 
 int main(void) {
@@ -925,3 +925,4 @@ int main(void) {
     }
   }
 }
+#endif // disable test harness code

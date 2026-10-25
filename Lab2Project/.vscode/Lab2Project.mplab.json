@@ -42,10 +42,9 @@
         {
             "name": "default",
             "files": [
-                {
-                    "include": "**/*",
-                    "exclude": "**/@(build|_build|out|cmake|.vscode)/**/*"
-                }
+                "Lab2DriverMain.c",
+                "PIC32_SPI_HAL_Starter.c",
+                "Lab2DriverLibrary.X.a"
             ]
         }
     ]
