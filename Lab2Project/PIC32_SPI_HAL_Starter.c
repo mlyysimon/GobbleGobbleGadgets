@@ -34,6 +34,11 @@ static bool isSPI_ModuleLegal( SPI_Module_t WhichModule);
 static bool isSS_OutputPinLegal(SPI_Module_t WhichModule, 
                                 SPI_PinMap_t WhichPin);
 static bool isSDOPinLegal( SPI_PinMap_t WhichPin);
+static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase);
+static bool isClockStateLegal( SPI_Clock_t WhichState);
+static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge);
+static bool isXferWidthLegal(SPI_XferWidth_t DataWidth);
+int main(void);
 
 /*---------------------------- Module Variables ---------------------------*/
   // these will allow us to reference both SPI1 & SPI2 through these pointers
@@ -153,7 +158,33 @@ bool SPISetup_BasicConfig(SPI_Module_t WhichModule)
 bool SPISetup_SetFollower(SPI_Module_t WhichModule)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule) ) {
+    ReturnVal = false;
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is disabled before configuring it
+    if (1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> MSTEN = 0;           // Set the module to Follower mode
+
+      // Configure the SPI CLK pin as an input for Follower mode
+      // This is necessary because in Follower mode, the SPI module receives the clock from the leader
+      if ( SPI_SPI1 == WhichModule ) {
+        ANSELBbits.ANSB14 = 0;
+        TRISBbits.TRISB14 = 1;
+      } else {
+        ANSELBbits.ANSB15 = 0;
+        TRISBbits.TRISB15 = 1;
+      }
+    }
+  }
+
   return ReturnVal;
 }
 
@@ -171,7 +202,39 @@ bool SPISetup_SetFollower(SPI_Module_t WhichModule)
 bool SPISetup_SetLeader(SPI_Module_t WhichModule, SPI_SamplePhase_t WhichPhase)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule) ) {
+    ReturnVal = false;
+
+  // Make sure that we have a legal input sample phase specified
+  } else if (false == isSPI_SamplePhaseLegal(WhichPhase) ) {
+    ReturnVal = false;
+
+  // Configure leader mode
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is disabled before configuring it
+    if (1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> MSTEN = 1;           // Set the module to leader mode
+      pSPICON -> SMP = WhichPhase;    // Set the input sample phase
+
+      // Configure the SPI CLK pin as an output for leader mode
+      if ( SPI_SPI1 == WhichModule ) {
+        ANSELBbits.ANSB14 = 0;
+        TRISBbits.TRISB14 = 0;
+      } else {
+        ANSELBbits.ANSB15 = 0;
+        TRISBbits.TRISB15 = 0;
+      } 
+    }
+  }
+
   return ReturnVal;
 }
 
@@ -186,7 +249,29 @@ bool SPISetup_SetLeader(SPI_Module_t WhichModule, SPI_SamplePhase_t WhichPhase)
 bool SPISetup_SetBitTime(SPI_Module_t WhichModule, uint32_t SPI_ClkPeriodIn_ns)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule) ) {
+    ReturnVal = false;
+
+  // Make sure the requested period produces a valid 13-bit BRG value
+  } else if ( SPI_ClkPeriodIn_ns < 100 || SPI_ClkPeriodIn_ns > MAX_SPI_PERIOD) {
+    ReturnVal = false;
+
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    if (1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      // Calculate Baud Rate assuming PBCLK = 20 MHz (period is 50 ns)
+      // Formula: BRG = (SPI_ClkPeriodIn_ns / (2 * PBCLK_Period)) - 1
+      *pSPIBRG = SPI_ClkPeriodIn_ns / 100 - 1;
+    }
+  }
+
   return ReturnVal;
 }
 /****************************************************************************
@@ -293,7 +378,38 @@ bool SPISetup_MapSDInput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
 bool SPISetup_MapSDOutput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified & legal pin
+  if ( (false == isSPI_ModuleLegal(WhichModule)) || (false == isSDOPinLegal(WhichPin)) ) {
+    ReturnVal = false;
+
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // if no SDO pin is specified, disable SDO
+    if (SPI_NO_PIN == WhichPin) {
+      pSPICON -> DISSDO = 1;
+
+    // otherwise, map the SDO pin
+    } else {
+      pSPICON -> DISSDO = 0; 
+
+      // clear the TRIS bit to make it an output
+      *clrTRISRegisters[WhichPin] = mapPinMap2BitPosn[WhichPin];
+
+      // clear the ANSEL bit to disable analog on the pin
+      *clrANSELRegisters[WhichPin] = mapPinMap2BitPosn[WhichPin];
+          
+      if (SPI_SPI1 == WhichModule) {
+        *outputMapRegisters[WhichPin] = MAP_SDO1; // Map SDO to chosen pin
+      } else  {
+        *outputMapRegisters[WhichPin] = MAP_SDO2; // Map SDO to chosen pin
+      }
+    }
+  }
+
   return ReturnVal;
 }
 
@@ -304,13 +420,27 @@ bool SPISetup_MapSDOutput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
  Description
    Sets the idle state of the SPI clock. 
 ****************************************************************************/
-bool SPISetup_SetClockIdleState(SPI_Module_t WhichModule, 
-                                SPI_Clock_t WhichState)
+bool SPISetup_SetClockIdleState(SPI_Module_t WhichModule, SPI_Clock_t WhichState)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
-  return ReturnVal;
   
+  // Make sure that we have a legal module specified & legal clock state
+  if (false == isSPI_ModuleLegal(WhichModule) || false == isClockStateLegal(WhichState)) {
+    ReturnVal = false;
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is turned off before setting CKP
+    if ( 1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> CKP = WhichState;
+    }
+  }
+
+  return ReturnVal;
 }
 /****************************************************************************
  Function
@@ -323,7 +453,23 @@ bool SPISetup_SetActiveEdge(SPI_Module_t WhichModule,
                             SPI_ActiveEdge_t WhichEdge)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified & legal clock edge
+  if (false == isSPI_ModuleLegal(WhichModule) || false == isClockEdgeLegal(WhichEdge)) {
+    ReturnVal = false;
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is turned off before setting CKE
+    if ( 1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> CKE = WhichEdge;
+    }
+  }
+  
   return ReturnVal;
   
 }
@@ -335,11 +481,27 @@ bool SPISetup_SetActiveEdge(SPI_Module_t WhichModule,
  Description
    Sets the width of the transfers that the SPI module will perform. 
 ****************************************************************************/
-bool SPISetup_SetXferWidth(SPI_Module_t WhichModule, 
-                            SPI_XferWidth_t DataWidth)
+bool SPISetup_SetXferWidth(SPI_Module_t WhichModule, SPI_XferWidth_t DataWidth)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified & legal transfer width
+  if (false == isSPI_ModuleLegal(WhichModule) || false == isXferWidthLegal(DataWidth)) {
+    ReturnVal = false;
+  } else {
+    
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is turned off before setting the transfer width
+    if (1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> MODE16 = (DataWidth == SPI_16BIT) ? 1 : 0;
+      pSPICON -> MODE32 = (DataWidth == SPI_32BIT) ? 1 : 0;
+    }
+  }
+
   return ReturnVal;  
 }
 
@@ -353,7 +515,23 @@ bool SPISetup_SetXferWidth(SPI_Module_t WhichModule,
 bool SPISetEnhancedBuffer(SPI_Module_t WhichModule, bool IsEnhanced)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule) ) {
+    ReturnVal = false;
+  } else {
+    
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    // Make sure the SPI module is turned off before setting the enhanced buffer
+    if (1 == pSPICON -> ON) {
+      ReturnVal = false;
+    } else {
+      pSPICON -> ENHBUF = IsEnhanced;
+    }
+  }
+
   return ReturnVal;
 }
 
@@ -367,9 +545,19 @@ bool SPISetEnhancedBuffer(SPI_Module_t WhichModule, bool IsEnhanced)
 bool SPISetup_DisableSPI(SPI_Module_t WhichModule)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
-  return ReturnVal;
   
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule)) {
+    ReturnVal = false;
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    pSPICON -> ON = 0;
+  }
+
+  return ReturnVal;
 }
 /****************************************************************************
  Function
@@ -381,7 +569,18 @@ bool SPISetup_DisableSPI(SPI_Module_t WhichModule)
 bool SPISetup_EnableSPI(SPI_Module_t WhichModule)
 {
   bool ReturnVal = true;
-  // Your Code goes here :-)
+  
+  // Make sure that we have a legal module specified
+  if ( false == isSPI_ModuleLegal(WhichModule)) {
+    ReturnVal = false;
+  } else {
+
+    // Point to the correct SPI module registers
+    selectModuleRegisters(WhichModule);
+
+    pSPICON -> ON = 1;
+  }
+
   return ReturnVal;
   
 }
@@ -462,7 +661,14 @@ void SPIOperate_SPI1_Send8Wait(uint8_t TheData)
 ****************************************************************************/
 void SPIOperate_SPI1_Send16Wait( uint16_t TheData)
 {
-  // Your Code goes here :-)
+  // Clear the interrupt flag and send the 16-bit data
+  IFS0CLR = _IFS0_INT4IF_MASK;
+  SPIOperate_SPI1_Send16(TheData);
+
+  // Wait for the SS1 line to rise
+  while (false == SPIOperate_HasSS1_Risen()) {
+    // Do nothing
+  }
 }
 /****************************************************************************
  Function
@@ -577,7 +783,7 @@ static void selectModuleRegisters(SPI_Module_t WhichModule)
 ****************************************************************************/
 static bool isSPI_ModuleLegal( SPI_Module_t WhichModule)
 {
-  // Your Code goes here :-)
+  return (WhichModule == SPI_SPI1 || WhichModule == SPI_SPI2);
 }
 
 /****************************************************************************
@@ -604,6 +810,13 @@ static bool isSS_OutputPinLegal(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
       break;
     }
   }
+
+  // added since initially SPI_NO_PIN was not checked and the SPISetup_MapSSOutput function 
+  // might pass SPI_NO_PIN as a valid option
+  if (SPI_NO_PIN == WhichPin) {
+    ReturnVal = true;
+  }
+
   return ReturnVal;
 }
 
@@ -619,6 +832,96 @@ static bool isSS_OutputPinLegal(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
 static bool isSDOPinLegal( SPI_PinMap_t WhichPin)
 {
   bool ReturnVal = false;
-  // Your Code goes here :-)
+  
+  for (uint8_t i = 0; i < sizeof(LegalSDOxPins)/sizeof(LegalSDOxPins[0]); i++) {
+    if (WhichPin == LegalSDOxPins[i]) {
+      ReturnVal = true;
+      break;
+    }
+  }
+
   return ReturnVal;
+}
+
+/****************************************************************************
+ Function
+    isSPI_SamplePhaseLegal
+
+ Description
+   Compares the requested sample phase to the legal sample phases.
+   
+****************************************************************************/
+static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase)
+{
+  return (WhichPhase == SPI_SMP_MID || WhichPhase == SPI_SMP_END);
+}
+
+/****************************************************************************
+ Function
+    isClockStateLegal
+
+ Description
+   Compares the requested clock state to the legal clock states.
+   
+****************************************************************************/
+static bool isClockStateLegal( SPI_Clock_t WhichState)
+{
+  return (WhichState == SPI_CLK_LO || WhichState == SPI_CLK_HI);
+}
+
+/****************************************************************************
+ Function
+    isClockEdgeLegal
+
+ Description
+   Compares the requested clock edge to the legal clock edges.
+   
+****************************************************************************/
+static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge)
+{
+  return (WhichEdge == SPI_SECOND_EDGE || WhichEdge == SPI_FIRST_EDGE);
+}
+
+/****************************************************************************
+ Function
+    isXferWidthLegal
+
+ Description
+   Compares the requested transfer width to the legal transfer widths.
+   
+****************************************************************************/
+static bool isXferWidthLegal(SPI_XferWidth_t DataWidth) 
+{
+  return (DataWidth == SPI_8BIT || DataWidth == SPI_16BIT || DataWidth == SPI_32BIT);
+}
+
+
+/*------------------------------ Test Harness Code ------------------------------*/
+
+int main(void) {
+
+  // Configuring SPI
+  SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
+  SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
+  SPISetup_SetBitTime(SPI_SPI1, 100000);      // Set the SPI bit time to 10 kHz
+  SPISetup_MapSSOutput(SPI_SPI1, SPI_RPA0);             // Map SS1 to RA0
+  SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
+  SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_HI);   // Set the clock idle state to high
+  SPISetup_SetActiveEdge(SPI_SPI1, SPI_SECOND_EDGE);   // Set the active clock edge to the second edge
+  SPISetup_SetXferWidth(SPI_SPI1, SPI_16BIT);          // Set the transfer width to 16 bits
+  SPISetEnhancedBuffer(SPI_SPI1, true);               // Enable the enhanced buffer
+  SPISetup_EnableSPI(SPI_SPI1);                                   // Enable the SPI module
+
+  // Message to transmit
+  uint16_t message[] = {
+            0x004D, 0x0045, 0x0032, 0x0031, 0x0038, 
+            0x804D, 0x8045, 0x8032, 0x8031, 0x8038
+        };
+
+  // Transmit the message continuously
+  while(1) {
+    for (int i = 0; i < sizeof(message)/sizeof(message[0]); i++) {
+      SPIOperate_SPI1_Send16Wait(message[i]);
+    }
+  }
 }

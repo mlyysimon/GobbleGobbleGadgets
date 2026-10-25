@@ -37,11 +37,10 @@
 // #pragma config statements should precede project file includes.
 // Use project enums instead of #define for ON and OFF.
 
-
+# if 0
 //	Function Prototypes
 int main(void);
 
-# if 0
 int main(void) {
 
     // Disable the analog function for SPI pins
