@@ -44,7 +44,8 @@
             "files": [
                 "PIC32_SPI_HAL_Starter.c",
                 "Lab3Main.c",
-                "DM_DisplayStarter.c"
+                "DM_DisplayStarter.c",
+                "FontStuff.c"
             ]
         }
     ]
