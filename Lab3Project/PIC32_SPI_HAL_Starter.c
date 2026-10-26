@@ -38,7 +38,6 @@ static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase);
 static bool isClockStateLegal( SPI_Clock_t WhichState);
 static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge);
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth);
-// int main(void); test harness code
 
 /*---------------------------- Module Variables ---------------------------*/
   // these will allow us to reference both SPI1 & SPI2 through these pointers
@@ -894,35 +893,3 @@ static bool isXferWidthLegal(SPI_XferWidth_t DataWidth)
 {
   return (DataWidth == SPI_8BIT || DataWidth == SPI_16BIT || DataWidth == SPI_32BIT);
 }
-
-#if 0
-/*------------------------------ Test Harness Code ------------------------------*/
-
-int main(void) {
-
-  // Configuring SPI
-  SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
-  SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
-  SPISetup_SetBitTime(SPI_SPI1, 100000);      // Set the SPI bit time to 10 kHz
-  SPISetup_MapSSOutput(SPI_SPI1, SPI_RPA0);             // Map SS1 to RA0
-  SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
-  SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_HI);   // Set the clock idle state to high
-  SPISetup_SetActiveEdge(SPI_SPI1, SPI_SECOND_EDGE);   // Set the active clock edge to the second edge
-  SPISetup_SetXferWidth(SPI_SPI1, SPI_16BIT);          // Set the transfer width to 16 bits
-  SPISetEnhancedBuffer(SPI_SPI1, true);               // Enable the enhanced buffer
-  SPISetup_EnableSPI(SPI_SPI1);                                   // Enable the SPI module
-
-  // Message to transmit
-  uint16_t message[] = {
-            0x004D, 0x0045, 0x0032, 0x0031, 0x0038, 
-            0x804D, 0x8045, 0x8032, 0x8031, 0x8038
-        };
-
-  // Transmit the message continuously
-  while(1) {
-    for (int i = 0; i < sizeof(message)/sizeof(message[0]); i++) {
-      SPIOperate_SPI1_Send16Wait(message[i]);
-    }
-  }
-}
-#endif // disable test harness code

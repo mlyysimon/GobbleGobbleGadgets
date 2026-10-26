@@ -1,5 +1,6 @@
 
 #include <xc.h>
+#include "PIC32_SPI_HAL.h"
 // PIC32MX170F256B Configuration Bit Settings for ME218 operating at 40MHz from internal fast oscillator (8Mhz)
 
 // 'C' source line config statements
@@ -37,79 +38,71 @@
 // #pragma config statements should precede project file includes.
 // Use project enums instead of #define for ON and OFF.
 
-# if 0
+// Constants
+#define NUM_MODULES 4
+#define NUM_ROWS 8
+
 //	Function Prototypes
 int main(void);
+static void SendCmdToAllModules(uint16_t command);
 
 int main(void) {
+    // Configuring SPI
+    SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
+    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
+    SPISetup_SetBitTime(SPI_SPI1, 10000);       // Set the SPI bit time to 10000 ns (100 kHz)
+    SPISetup_MapSSOutput(SPI_SPI1, SPI_RPA0);             // Map SS1 to RA0
+    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
+    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_HI);   // Set the clock idle state to high
+    SPISetup_SetActiveEdge(SPI_SPI1, SPI_SECOND_EDGE);   // Set the active clock edge to the second edge
+    SPISetup_SetXferWidth(SPI_SPI1, SPI_16BIT);          // Set the transfer width to 16 bits
+    SPISetEnhancedBuffer(SPI_SPI1, true);               // Enable the enhanced buffer
+    SPISetup_EnableSPI(SPI_SPI1);                                   // Enable the SPI module
 
-    // Disable the analog function for SPI pins
-    ANSELAbits.ANSA0 = 0;       // Set RA0 (SS) as digital
-    ANSELAbits.ANSA1 = 0;       // Set RA1 (SDO) as digital 
-    ANSELBbits.ANSB14 = 0;      // Set RB14 (SCK) as digital
+    // Initialize display
+    SendCmdToAllModules(0x0C00);                                        // Send shutdown command
+    SendCmdToAllModules(0x0900);                                        // Disable Code B decoding
+    SendCmdToAllModules(0x0B07);                                        // Enable scanning for all digits (rows)
+    SendCmdToAllModules(0x0A00);                                        // Set the brightness to minimum
 
-    TRISAbits.TRISA0 = 0;       // RA0 (SS) as output
-    TRISAbits.TRISA1 = 0;       // RA1 (SDO) as output
-    TRISBbits.TRISB14 = 0;      // RB14 (SCK) as output
+    // Ensure a blank display
+    for (int8_t row = 1; row <= NUM_ROWS; row++) {
+        SendCmdToAllModules((row << 8) | 0x00);                         // Clear the specified row on all modules
+    }
 
-    // Map the SDOx and SSx outputs
-    RPA0R = 0b0011;             // Set RA0 as SS output
-    RPA1R = 0b0011;             // Set RA1 as SDO output
+    // Exit shutdown mode
+    SendCmdToAllModules(0x0C01);
 
-    // Turn off the SPI device before further configuration
-    SPI1CONbits.ON = 0;
+    // Light up the last LED on the first row of the fourth module
+    SPIOperate_SPI1_Send16(0x0101);
 
-    // Clear the receive buffer
-    (void) SPI1BUF;
+    // Leave the remaining modules' last LED off
+    SPIOperate_SPI1_Send16(0x0100);
+    SPIOperate_SPI1_Send16(0x0100);
+    SPIOperate_SPI1_Send16Wait(0x0100);
 
-    // Set the ENHBUF bit to enable the enhanced buffer mode
-    SPI1CONbits.ENHBUF = 1;
-
-    // Configure the baud rate 
-    SPI1BRG = 999;              // Using Fpbclk = 20 MHz, desired SPI clock = 10 kHz
-
-    // Clear the SPIROV (Receive Overflow) flag
-    SPI1STATbits.SPIROV = 0;
-
-    // Configure SPI1CON for 16-bit master mode
-    SPI1CONbits.MSTEN = 1;      // Enable master mode
-    SPI1CONbits.MODE16 = 1;     // 16-bit mode
-    SPI1CONbits.MODE32 = 0;
-    SPI1CONbits.FRMEN = 0;      // Disable framed SPI mode
-
-    SPI1CONbits.MCLKSEL = 0;    // Use PBCLK as SPI clock source
-    SPI1CONbits.CKP = 1;        // Clock idle state is high
-    SPI1CONbits.CKE = 0;        // Data changes on idle-to-active clock transition
-
-    SPI1CONbits.MSSEN = 1;      // Enable automatic slave select
-    SPI1CONbits.FRMPOL = 0;     // Active-low frame polarity
-    
-    SPI1CONbits.DISSDI = 1;     // Disable SPI data input
-    SPI1CONbits.SIDL = 0;       // Continue operating in Idle mode
-
-    // Turn on the SPI device after configuration
-    SPI1CONbits.ON = 1;
-
-    uint16_t message[] = {
-            0x004D, 0x0045, 0x0032, 0x0031, 0x0038, 
-            0x804D, 0x8045, 0x8032, 0x8031, 0x8038
-        };
-
-    // Transmission
-    while (1) {
-
-        for (int i = 0; i < 10; i++) {
-            // Wait until the transmit buffer is not full before writing
-            while (SPI1STATbits.SPITBF == 1);
-            SPI1BUF = message[i];
-        }
-        
-        // Wait until the shift register is empty and the transfer buffer is empty
-        while (SPI1STATbits.SRMT == 0 || SPI1STATbits.SPITBE == 0);
-        for (volatile int i = 0; i < 400; i++);
-    } 
+    while(1) {
+        // Do Nothing
+    }
 }
-# endif // disable Part 2 & 3 main()
+
+/*-------------------------PRIVATE HELPER FUNCTIONS-------------------------*/
+
+/****************************************************************************
+ Function
+    SendCmdToAllModules
+
+ Description
+   Sends the specified command to all connected SPI modules. This function 
+   iterates through each module and sends the command, ensuring the last 
+   module's transmission waits for completion.
+****************************************************************************/
+static void SendCmdToAllModules(uint16_t command) {
+    for (int8_t module = 0; module < NUM_MODULES - 1; module++) {
+        SPIOperate_SPI1_Send16(command);
+    }
+    SPIOperate_SPI1_Send16Wait(command);
+}
 
 
 
