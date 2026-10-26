@@ -43,7 +43,8 @@
             "name": "default",
             "files": [
                 "PIC32_SPI_HAL_Starter.c",
-                "Lab3Main.c"
+                "Lab3Main.c",
+                "DM_DisplayStarter.c"
             ]
         }
     ]

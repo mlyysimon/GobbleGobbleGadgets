@@ -1,6 +1,7 @@
 
 #include <xc.h>
 #include "PIC32_SPI_HAL.h"
+#include "DM_Display.h"
 // PIC32MX170F256B Configuration Bit Settings for ME218 operating at 40MHz from internal fast oscillator (8Mhz)
 
 // 'C' source line config statements
@@ -73,8 +74,9 @@ int main(void) {
     // Exit shutdown mode
     SendCmdToAllModules(0x0C01);
 
-    // Light up the last LED on the first row of the fourth module
-    SPIOperate_SPI1_Send16(0x0101);
+    // Light up the rightmost LED on the first row of the fourth module
+    // Hexcode found 
+    SPIOperate_SPI1_Send16(0x0180);
 
     // Leave the remaining modules' last LED off
     SPIOperate_SPI1_Send16(0x0100);
