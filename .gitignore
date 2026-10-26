@@ -2,6 +2,7 @@
 .DS_Store
 
 # MPLAB generated build files
+**/cmake/
 **/_build/
 **/out/
 

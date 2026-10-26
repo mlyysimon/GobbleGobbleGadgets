@@ -5,7 +5,7 @@
             "name": "default",
             "id": "",
             "device": "PIC32MX170F256B",
-            "imagePath": "./out/Lab2Project/default.elf",
+            "imagePath": "./out/Lab3Project/default.elf",
             "toolProperties": "default-tool-base",
             "tool": "Snap",
             "packs": [
@@ -42,9 +42,8 @@
         {
             "name": "default",
             "files": [
-                "Lab2DriverMain.c",
                 "PIC32_SPI_HAL_Starter.c",
-                "Lab2DriverLibrary.X.a"
+                "Lab3Main.c"
             ]
         }
     ]
