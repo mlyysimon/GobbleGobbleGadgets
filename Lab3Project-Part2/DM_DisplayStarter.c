@@ -28,6 +28,7 @@
 #define DM_DISABLE_CODEB  0x0900
 #define DM_ENABLE_SCAN    0x0B07
 #define DM_SET_BRIGHT     0x0A00
+#define DELAY_COUNT       100000
 
 /*------------------------------ Module Types -----------------------------*/
 // this union definition assumes that the display is made up of 4 modules
@@ -47,6 +48,7 @@ typedef enum { DM_StepStartShutdown = 0, DM_StepFillBufferZeros,
 /*---------------------------- Module Functions ---------------------------*/
 static void sendCmd( uint16_t Cmd2Send );
 static void sendRow( uint8_t RowNum, DM_Row_t RowData );
+int main(void); // Test Harness Code
 
 /*---------------------------- Module Variables ---------------------------*/
 // We make the display buffer from an array of these unions, one for each 
@@ -101,57 +103,56 @@ static const uint8_t BitReverseTable256[] =
 ****************************************************************************/
 bool DM_TakeInitDisplayStep( void )
 {
-    static uint8_t rowIndex = 0;
     bool ReturnVal = false;
     
     switch (CurrentInitStep)
     {
     case DM_StepStartShutdown:
-      // First, bring put it in shutdown to disable all displays
-      // move on to next step
+      sendCmd(DM_START_SHUTDOWN);
+      CurrentInitStep++;
       break;
       
     case DM_StepFillBufferZeros:
-      // fill the buffer with Zeros
-      // move on to next step
+      DM_ClearDisplayBuffer();
+      CurrentInitStep++;
       break;
       
     case DM_StepDisableCodeB:
-      // Next Disable Code B decoding for all digits
-      // move on to next step
+      sendCmd(DM_DISABLE_CODEB);
+      CurrentInitStep++;
       break;
 
     case DM_StepEnableScanAll:
-      // Then, enable scanning for all digits
-      // move on to next step
+      sendCmd(DM_ENABLE_SCAN);
+      CurrentInitStep++;
       break;
 
     case DM_StepSetBrighness:
-      // The next setup step is to set the brightness to minimum
-      // move on to next step
+      sendCmd(DM_SET_BRIGHT);
+      CurrentInitStep++;
       break;
 
     case DM_StepCopyBuffer2Display: // copy our display buffer to the display
-      if (true == DM_TakeDisplayUpdateStep())
-      {
+      
+      // Keep calling DM_TakeDisplayUpdateStep until it returns true
+      if (true == DM_TakeDisplayUpdateStep()) {
         CurrentInitStep++; // move on to next step
       }
-      else
-      {}
       break;
       
     case DM_StepEndShutdown:  
-      // Finally, bring it out of shutdown
-      // prepare for a re-init
-      // let the caller know that we are done
+      sendCmd(DM_END_SHUTDOWN);
+      CurrentInitStep = DM_StepStartShutdown;   // prepare for a re-init
+      ReturnVal = true;                         // indicate that initialization is complete
       break;
       
     default:
       break;
     }
     
-    return ReturnVal;
+  return ReturnVal;
 }
+
 
 /****************************************************************************
  Function
@@ -164,14 +165,16 @@ bool DM_TakeInitDisplayStep( void )
 bool DM_TakeDisplayUpdateStep( void )
 {
     bool ReturnVal = false;
-    static int8_t WhichRow = 0;
+    static int8_t WhichRow = 0; // variable retains its value between calls
     
     sendRow(WhichRow, DM_Display[WhichRow]);
-    // your code  to check when we are done sending rows goes here 
-    {
+
+    // increment the row and check if all rows have been updated
+    if (++WhichRow >= NUM_ROWS) {
       ReturnVal = true; // show we are done
       WhichRow = 0; // set up for next update
     }
+    
     return ReturnVal;
 }
 
@@ -186,7 +189,11 @@ bool DM_TakeDisplayUpdateStep( void )
 void DM_ScrollDisplayBuffer( uint8_t NumCols2Scroll)
 {
     uint8_t WhichRow;
-    // your code goes here
+    
+    // loop through each row and shift bits the selected amount
+    for (WhichRow = 0; WhichRow < NUM_ROWS; WhichRow++) {
+      DM_Display[WhichRow].FullRow <<= NumCols2Scroll;
+    }
 }
 
 /****************************************************************************
@@ -200,8 +207,9 @@ void DM_ScrollDisplayBuffer( uint8_t NumCols2Scroll)
 void DM_AddChar2DisplayBuffer( unsigned char Char2Display)
 {
     uint8_t WhichRow;
-    // Your code to loop for every row in the character font
-    {
+
+    // iterate over each row and copy the corresponding font line into the display buffer
+    for (WhichRow = 0; WhichRow < NUM_ROWS_IN_FONT; WhichRow++) {
         DM_Display[WhichRow].ByBytes[0]  |= getFontLine(Char2Display, WhichRow);
     }
     
@@ -214,10 +222,13 @@ void DM_AddChar2DisplayBuffer( unsigned char Char2Display)
  Description
   Clears the contents of the display buffer by filling it with zeros.
 ****************************************************************************/
-void DM_ClearDisplayBuffer( void )
-{
+void DM_ClearDisplayBuffer( void ) {
   uint8_t rowIndex;
-  // Now fill the display RAM with Zeros to insure blanked
+
+  // iterate through each row and set to 0
+  for (rowIndex = 0; rowIndex < NUM_ROWS; rowIndex++) {
+    DM_Display[rowIndex].FullRow = 0;
+  }
 }
 
 /****************************************************************************
@@ -232,7 +243,15 @@ bool DM_PutDataIntoBufferRow( uint32_t Data2Insert, uint8_t WhichRow)
 {
   bool ReturnVal = true;
   // test for legal row
+  if (WhichRow >= NUM_ROWS) {
+    ReturnVal = false;
+
   // legal row, so stuff the data into the buffer
+  } else {
+    DM_Display[WhichRow].FullRow = Data2Insert;
+  }
+
+  return ReturnVal;
 }
 
 /****************************************************************************
@@ -246,8 +265,17 @@ bool DM_PutDataIntoBufferRow( uint32_t Data2Insert, uint8_t WhichRow)
 bool DM_QueryRowData( uint8_t RowToQuery, uint32_t * pReturnValue)
 {
   bool ReturnVal = true;
+  
   // test for legal row
+  if (RowToQuery >= NUM_ROWS) {
+    ReturnVal = false;
+
   // legal row, so grab the data from the buffer
+  } else {
+    *pReturnValue = DM_Display[RowToQuery].FullRow;
+  }
+
+  return ReturnVal;
 }
 
 
@@ -296,6 +324,62 @@ static void sendRow( uint8_t RowNum, DM_Row_t RowData )
     SPIOperate_SPI1_Send16Wait( 
                           ((((uint16_t)RowNum+1)<<8) | 
                               BitReverseTable256[(RowData.ByBytes[index])]));
+}
+
+/*-----------------------Test Harness Code---------------------------------*/
+
+int main(void) {
+  // Configure SPI
+    SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
+    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
+    SPISetup_SetBitTime(SPI_SPI1, 10000);       // Set the SPI bit time to 10000 ns (100 kHz)
+    SPISetup_MapSSOutput(SPI_SPI1, SPI_RPA0);             // Map SS1 to RA0
+    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
+    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_HI);   // Set the clock idle state to high
+    SPISetup_SetActiveEdge(SPI_SPI1, SPI_SECOND_EDGE);   // Set the active clock edge to the second edge
+    SPISetup_SetXferWidth(SPI_SPI1, SPI_16BIT);          // Set the transfer width to 16 bits
+    SPISetEnhancedBuffer(SPI_SPI1, true);               // Enable the enhanced buffer
+    SPISetup_EnableSPI(SPI_SPI1); 
+
+  // Initialize display
+    while (!DM_TakeInitDisplayStep());
+
+  // Initialize dot at the top of the display on the rightmost LED
+  int8_t currentRow = 0;
+  uint32_t initPattern = 0x00000001;
+
+  // Store the initial pattern in the buffer for the current row
+  DM_PutDataIntoBufferRow(initPattern,  currentRow);
+  
+  // Variable to store the data of the current row
+  uint32_t rowData;
+
+  while(1) {
+
+    // Update the display
+    while (!DM_TakeDisplayUpdateStep());
+
+    // Introduce a delay before moving to the next column
+    for (volatile int32_t delayCount = 0; delayCount < DELAY_COUNT; delayCount++) {
+            // do nothing
+    }
+
+    // Move the led by one column in the buffer
+    DM_ScrollDisplayBuffer(1);
+
+    // Query the data of the current row after scrolling
+    DM_QueryRowData(currentRow, &rowData);
+
+    // If the current row is empty after scrolling
+    if (rowData == 0) {
+
+      // Move the dot to the next row (wrapping around if necessary)
+      currentRow = (currentRow + 1) % NUM_ROWS;
+
+      // Send the initial pattern to the new row
+      DM_PutDataIntoBufferRow(initPattern, currentRow);
+    } 
+  }
 }
 
 

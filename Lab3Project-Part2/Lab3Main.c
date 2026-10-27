@@ -162,6 +162,3 @@ static void SendCmdToAllModules(uint16_t command) {
     }
     SPIOperate_SPI1_Send16Wait(command);
 }
-
-
-
