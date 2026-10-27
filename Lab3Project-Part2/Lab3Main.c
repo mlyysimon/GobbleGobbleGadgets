@@ -1,6 +1,7 @@
 
 #include <xc.h>
 #include "PIC32_SPI_HAL.h"
+#include "DM_Display.h"
 // PIC32MX170F256B Configuration Bit Settings for ME218 operating at 40MHz from internal fast oscillator (8Mhz)
 
 // 'C' source line config statements
@@ -93,56 +94,44 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);                                   // Enable the SPI module
 
     // Initialize display
-    SendCmdToAllModules(0x0C00);                                        // Send shutdown command
-    SendCmdToAllModules(0x0900);                                        // Disable Code B decoding
-    SendCmdToAllModules(0x0B07);                                        // Enable scanning for all digits (rows)
-    SendCmdToAllModules(0x0A00);                                        // Set the brightness to minimum
+    while (!DM_TakeInitDisplayStep());
 
-    // Ensure a blank display
-    for (int8_t row = 1; row <= NUM_ROWS; row++) {
-        SendCmdToAllModules((row << 8) | 0x00);                         // Clear the specified row on all modules
+  // Initialize dot at the top of the display on the rightmost LED
+  int8_t currentRow = 0;
+  uint32_t initPattern = 0x00000001;
+
+  // Store the initial pattern in the buffer for the current row
+  DM_PutDataIntoBufferRow(initPattern,  currentRow);
+  
+  // Variable to store the data of the current row
+  uint32_t rowData;
+
+  while(1) {
+    
+    // Update the display
+    while (!DM_TakeDisplayUpdateStep());
+
+    // Introduce a delay before moving to the next column
+    for (volatile int32_t delayCount = 0; delayCount < DELAY_COUNT; delayCount++) {
+            // do nothing
     }
 
-    // Exit shutdown mode
-    SendCmdToAllModules(0x0C01);
+    // Move the led by one column in the buffer
+    DM_ScrollDisplayBuffer(1);
 
-    DM_Row_t rowPattern;
+    // Query the data of the current row after scrolling
+    DM_QueryRowData(currentRow, &rowData);
 
-    // Choose to send pattern to bottom row of display
-    uint16_t rowAddress = 0x0100;
+    // If the current row is empty after scrolling
+    if (rowData == 0) {
 
-    while(1) {
-        rowPattern.FullRow = 0x00000001;
+      // Move the dot to the next row (wrapping around if necessary)
+      currentRow = (currentRow + 1) % NUM_ROWS;
 
-        // Iterate through each column of the display
-        for (int8_t position = 0; position < NUM_MODULES * NUM_COLS; position++) {
-
-            // Send the current row pattern to all modules
-            for (int8_t module = 0; module < NUM_MODULES; module++) {
-
-                // Reverse the bits of the current byte pattern for the display
-                uint8_t pattern = BitReverseTable256[rowPattern.ByBytes[module]];
-
-                // Prepare the command to send to selected row of the display
-                uint16_t command = rowAddress | pattern;
-                
-                // Send the command, waiting for completion on the fourth transmission
-                if (module == NUM_MODULES - 1) {
-                    SPIOperate_SPI1_Send16Wait(command);
-                } else {
-                    SPIOperate_SPI1_Send16(command);
-                }
-            }
-
-            // Introduce a delay before moving to the next column
-            for (int32_t delayCount = 0; delayCount < DELAY_COUNT; delayCount++) {
-                    // do nothing
-            }
-            
-            // Shift the pattern to move one position to the left
-            rowPattern.FullRow <<= 1;
-        }   
-    }
+      // Send the initial pattern to the new row
+      DM_PutDataIntoBufferRow(initPattern, currentRow);
+    } 
+  }
 }
 
 /*-------------------------PRIVATE HELPER FUNCTIONS-------------------------*/

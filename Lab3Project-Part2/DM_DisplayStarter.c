@@ -28,7 +28,7 @@
 #define DM_DISABLE_CODEB  0x0900
 #define DM_ENABLE_SCAN    0x0B07
 #define DM_SET_BRIGHT     0x0A00
-#define DELAY_COUNT       100000
+#define DELAY_COUNT       500000
 
 /*------------------------------ Module Types -----------------------------*/
 // this union definition assumes that the display is made up of 4 modules
@@ -342,45 +342,81 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1); 
 
   // Initialize display
-    while (!DM_TakeInitDisplayStep());
+  while (!DM_TakeInitDisplayStep());
 
-  // Initialize dot at the top of the display on the rightmost LED
-  int8_t currentRow = 0;
-  uint32_t initPattern = 0x00000001;
-
-  // Store the initial pattern in the buffer for the current row
-  DM_PutDataIntoBufferRow(initPattern,  currentRow);
-  
-  // Variable to store the data of the current row
   uint32_t rowData;
 
-  while(1) {
+  while (1) {
+    
+    // Test 1: Turn on all LEDs
+    DM_ClearDisplayBuffer();
 
-    // Update the display
-    while (!DM_TakeDisplayUpdateStep());
-
-    // Introduce a delay before moving to the next column
-    for (volatile int32_t delayCount = 0; delayCount < DELAY_COUNT; delayCount++) {
-            // do nothing
+    for (uint8_t row = 0; row < NUM_ROWS; row++) {
+        DM_PutDataIntoBufferRow(0xFFFFFFFF, row);
     }
 
-    // Move the led by one column in the buffer
-    DM_ScrollDisplayBuffer(1);
+    while (!DM_TakeDisplayUpdateStep());
+    for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+        // do nothing
+    }
 
-    // Query the data of the current row after scrolling
-    DM_QueryRowData(currentRow, &rowData);
+    // Clear all LEDs
+    DM_ClearDisplayBuffer();
+    while (!DM_TakeDisplayUpdateStep());
+    for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+        // do nothing
+    }
 
-    // If the current row is empty after scrolling
-    if (rowData == 0) {
 
-      // Move the dot to the next row (wrapping around if necessary)
-      currentRow = (currentRow + 1) % NUM_ROWS;
+    // Test 2: Light up each row one at a time
+    for (uint8_t row = 0; row < NUM_ROWS; row++) {
+        DM_ClearDisplayBuffer();
 
-      // Send the initial pattern to the new row
-      DM_PutDataIntoBufferRow(initPattern, currentRow);
-    } 
+        DM_PutDataIntoBufferRow(0xFFFFFFFF, row);
+
+        while (!DM_TakeDisplayUpdateStep());
+        for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+            // do nothing
+        }
+    }
+
+
+    // Test 3: Scroll a vertical line across the display
+    DM_ClearDisplayBuffer();
+
+    // Place one LED in each row at the rightmost column
+    for (uint8_t row = 0; row < NUM_ROWS; row++) {
+        DM_PutDataIntoBufferRow(0x00000001, row);
+    }
+
+    for (uint8_t col = 0; col < 32; col++) {
+        while (!DM_TakeDisplayUpdateStep());
+        for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+            // do nothing
+        }
+
+        DM_ScrollDisplayBuffer(1);
+    }
+
+
+    // Test 4: Display characters
+    DM_ClearDisplayBuffer();
+
+    DM_AddChar2DisplayBuffer('H');
+    while (!DM_TakeDisplayUpdateStep());
+    for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+        // do nothing
+    }
+
+    DM_ScrollDisplayBuffer(4);
+
+    DM_AddChar2DisplayBuffer('I');
+    while (!DM_TakeDisplayUpdateStep());
+    for (volatile int32_t count = 0; count < DELAY_COUNT; count++) {
+        // do nothing
+    }
   }
+
+  return 0;
 }
-
-
 
