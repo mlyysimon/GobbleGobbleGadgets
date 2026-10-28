@@ -133,21 +133,3 @@ int main(void) {
     } 
   }
 }
-
-/*-------------------------PRIVATE HELPER FUNCTIONS-------------------------*/
-
-/****************************************************************************
- Function
-    SendCmdToAllModules
-
- Description
-   Sends the specified command to all connected SPI modules. This function 
-   iterates through each module and sends the command, ensuring the last 
-   module's transmission waits for completion.
-****************************************************************************/
-static void SendCmdToAllModules(uint16_t command) {
-    for (int8_t module = 0; module < NUM_MODULES - 1; module++) {
-        SPIOperate_SPI1_Send16(command);
-    }
-    SPIOperate_SPI1_Send16Wait(command);
-}
