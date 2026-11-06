@@ -38,6 +38,7 @@ static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase);
 static bool isClockStateLegal( SPI_Clock_t WhichState);
 static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge);
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth);
+int main(void);
 
 /*---------------------------- Module Variables ---------------------------*/
   // these will allow us to reference both SPI1 & SPI2 through these pointers
@@ -45,6 +46,12 @@ static volatile __SPI1CONbits_t * pSPICON;
 static volatile __SPI1CON2bits_t * pSPICON2;
 static volatile uint32_t * pSPIBRG;
 static volatile uint32_t * pSPIBUF;
+
+// SCK Pin assignments
+static const SPI_PinMap_t SCKPins[] = {
+    SPI_RPB14,  // SPI1
+    SPI_RPB15   // SPI2
+};
 
 // these are the output mapping registers indexed by the SPI_PinMap_t value
 static volatile uint32_t * const outputMapRegisters[] = { &RPA0R, &RPA1R, 
@@ -165,6 +172,7 @@ bool SPISetup_SetFollower(SPI_Module_t WhichModule)
 
     // Point to the correct SPI module registers
     selectModuleRegisters(WhichModule);
+    SPI_PinMap_t SCKPin = SCKPins[WhichModule];
 
     // Make sure the SPI module is disabled before configuring it
     if (1 == pSPICON -> ON) {
@@ -174,13 +182,8 @@ bool SPISetup_SetFollower(SPI_Module_t WhichModule)
 
       // Configure the SPI CLK pin as an input for Follower mode
       // This is necessary because in Follower mode, the SPI module receives the clock from the leader
-      if ( SPI_SPI1 == WhichModule ) {
-        ANSELBbits.ANSB14 = 0;
-        TRISBbits.TRISB14 = 1;
-      } else {
-        ANSELBbits.ANSB15 = 0;
-        TRISBbits.TRISB15 = 1;
-      }
+      *clrANSELRegisters[SCKPin] = mapPinMap2BitPosn[SCKPin]; // Disable analog on SCK pin
+      *setTRISRegisters[SCKPin] = mapPinMap2BitPosn[SCKPin];   // Set SCK pin as input
     }
   }
 
@@ -215,6 +218,7 @@ bool SPISetup_SetLeader(SPI_Module_t WhichModule, SPI_SamplePhase_t WhichPhase)
 
     // Point to the correct SPI module registers
     selectModuleRegisters(WhichModule);
+    SPI_PinMap_t SCKPin = SCKPins[WhichModule];
 
     // Make sure the SPI module is disabled before configuring it
     if (1 == pSPICON -> ON) {
@@ -224,13 +228,8 @@ bool SPISetup_SetLeader(SPI_Module_t WhichModule, SPI_SamplePhase_t WhichPhase)
       pSPICON -> SMP = WhichPhase;    // Set the input sample phase
 
       // Configure the SPI CLK pin as an output for leader mode
-      if ( SPI_SPI1 == WhichModule ) {
-        ANSELBbits.ANSB14 = 0;
-        TRISBbits.TRISB14 = 0;
-      } else {
-        ANSELBbits.ANSB15 = 0;
-        TRISBbits.TRISB15 = 0;
-      } 
+      *clrANSELRegisters[SCKPin] = mapPinMap2BitPosn[SCKPin]; // Disable analog on SCK pin
+      *clrTRISRegisters[SCKPin] = mapPinMap2BitPosn[SCKPin];   // Set SCK pin as output
     }
   }
 
@@ -273,22 +272,6 @@ bool SPISetup_SetBitTime(SPI_Module_t WhichModule, uint32_t SPI_ClkPeriodIn_ns)
 
   return ReturnVal;
 }
-/****************************************************************************
- Function
-    SPISetup_MapSSInput
-
- Description
-   Sets the designated pin to be the SS input if the selected SPI Module
-   is configured in Follower mode. 
-   Legal port pins for the SS1 input are:
-   SPI_RPA0, SPI_RPB3, SPI_RPB4, SPI_RPB7,SPI_RPB15.
-   Legal port pins for the SS2 input are:
-   SPI_RPA3, SPI_RPB0, SPI_RPB9, SPI_RPB10,SPI_RPB14.
-****************************************************************************/
-bool SPISetup_MapSSInput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
-{
-  // not needed for ME218a Labs
-}
 
 /****************************************************************************
  Function
@@ -308,63 +291,43 @@ bool SPISetup_MapSSOutput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
   bool ReturnVal = true;
   
   // Make sure that we have a legal module specified & legal pin
-  if ( (false == isSPI_ModuleLegal(WhichModule)) || 
-       (false == isSS_OutputPinLegal(WhichModule, WhichPin)) )
-  {
+  if ( (false == isSPI_ModuleLegal(WhichModule)) || (false == isSS_OutputPinLegal(WhichModule, WhichPin)) ) {
     ReturnVal = false;
-  }else 
-  { // Legal module  & pin so set try setting it up
+  } else { // Legal module  & pin so set try setting it up
     selectModuleRegisters(WhichModule);
-    if (1 == pSPICON->MSTEN)  // configured in Leader mode?
-    {
-      if (SPI_NO_PIN == WhichPin)
-      {
-        pSPICON->MSSEN = 0; // disable SS
-      }else //there is an SS pin so map it
-      {
-        pSPICON->MSSEN = 1; // enable SS
+    
+    if (1 == pSPICON->MSTEN) {  // configured in Leader mode?
+      if (SPI_NO_PIN == WhichPin) {
+        pSPICON->MSSEN = 0; // disable auto-SS
+      } else {
+        pSPICON->MSSEN = 1; // enable auto-SS
+
         // clear the TRIS bit to make it an output
         *clrTRISRegisters[WhichPin] = mapPinMap2BitPosn[WhichPin];
         // clear the ANSEL bit to disable analog on the pin
         *clrANSELRegisters[WhichPin] = mapPinMap2BitPosn[WhichPin];
             
-        if (SPI_SPI1 == WhichModule)
-        {
+        if (SPI_SPI1 == WhichModule) {
           *outputMapRegisters[WhichPin] = MAP_SS1; // Map SS to chosen pin
+          
           // set up to use INT4 to capture the rising edge of SS
           INTCONbits.INT4EP = 1;            // set for rising edge sensitivity
           IFS0CLR = _IFS0_INT4IF_MASK;      // clear any pending flag
           INT4R = mapPinMap2INTConst[WhichPin];  // map INT4 to SS as well
-        }else  
-        {   // must be SPI2 so set up INT1
+        } else {   // must be SPI2 so set up INT1
           *outputMapRegisters[WhichPin] = MAP_SS2; // Map SS to chosen pin
+          
           // set up to use INT1 to capture the rising edge of SS
           INTCONbits.INT1EP = 1;            // set for rising edge sensitivity
           IFS0CLR = _IFS0_INT1IF_MASK;      // clear any pending flag
           INT1R = mapPinMap2INTConst[WhichPin];  // map INT1 to SS as well
         }
       }
-    }else // not in Leader mode
-    {
+    } else { // not in Leader mode
       ReturnVal = false; // then we can't config an SS output
     }
   }
   return ReturnVal;
-}
-/****************************************************************************
- Function
-    SPISetup_MapSDInput
-
- Description
-   Sets the designated pin to be the SD input.
-   Legal port pins for the SDI1 input are:
-   SPI_NO_PIN, SPI_RPA1, SPI_RPB1, SPI_RPB5, SPI_RPB8,SPI_RPB11.   
-   Legal port pins for the SDI2 input are:
-   SPI_NO_PIN, SPI_RPA2, SPI_RPA4, SPI_RPB2, SPI_RPB6,SPI_RPB13.   
-****************************************************************************/
-bool SPISetup_MapSDInput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin)
-{
-  // not needed for ME218a Labs
 }
 
 /****************************************************************************
@@ -441,6 +404,7 @@ bool SPISetup_SetClockIdleState(SPI_Module_t WhichModule, SPI_Clock_t WhichState
 
   return ReturnVal;
 }
+
 /****************************************************************************
  Function
     SPISetup_SetActiveEdge
@@ -470,7 +434,6 @@ bool SPISetup_SetActiveEdge(SPI_Module_t WhichModule,
   }
   
   return ReturnVal;
-  
 }
 
 /****************************************************************************
@@ -593,38 +556,8 @@ bool SPISetup_EnableSPI(SPI_Module_t WhichModule)
   Note: separate functions provided for SPI1 & SPI2 in order to speed operation
   and allow the SPI to be run at higher bit rates
 ****************************************************************************/
-void SPIOperate_SPI1_Send8(uint8_t TheData)
-{
-  // not needed for ME218a Labs
-}
-
-/****************************************************************************
- Function
-    SPIOperate_SPI1_Send16
-
- Description
-   Writes the 16-bit data to the SPI1 Module data register
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-void SPIOperate_SPI1_Send16( uint16_t TheData)
-{
-    SPI1BUF = TheData;       
-}
-/****************************************************************************
- Function
-    SPIOperate_SPI1_Send32
-
- Description
-   Writes the 32-bit data to the selected SPI Module data register
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-void SPIOperate_SPI1_Send32(uint32_t TheData)
-{
-  // not needed for ME218a Labs
+void SPIOperate_SPI1_Send8(uint8_t TheData) {
+  SPI1BUF = TheData;
 }
 
 /****************************************************************************
@@ -632,117 +565,25 @@ void SPIOperate_SPI1_Send32(uint32_t TheData)
     SPIOperate_SPI1_Send8Wait
 
  Description
-   Writes the 8-bit data to the selected SPI Module data register and waits
-   for the SS line to rise. NOTE: this is blocking code and should only be 
-   used when the bit-time on the SPI is sufficiently fast so as need to wait
-   less than 200 micro-seconds to complete.  
-   Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
+   Description
+    Writes an 8-bit value to SPI1, waits for transmission
+    to complete, and drains the receive FIFO.
 ****************************************************************************/
 void SPIOperate_SPI1_Send8Wait(uint8_t TheData)
 {
-  // not needed for ME218a Labs
+  // Wait until there is room in the transmit FIFO
+  while (SPI1STATbits.SPITBF);
+
+  // Send the data
+  SPIOperate_SPI1_Send8(TheData);
+
+  // Wait for the transmission to complete
+  while (!SPI1STATbits.SRMT);
+
+  while (!SPI1STATbits.SPIRBE) {
+      (void) SPI1BUF;
+    }
 }
-
-/****************************************************************************
-  Function
-    SPIOperate_SPI1_Send16Wait
-
-  Description
-    Writes the 16-bit data to the SPI1 Module data register and waits
-    for the SS1 line to rise. NOTE: this is blocking code and should only be 
-    used when the bit-time on the SPI is sufficiently fast so as need to wait
-    less than 200 micro-seconds to complete.
-    Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-void SPIOperate_SPI1_Send16Wait( uint16_t TheData)
-{
-  // Clear the interrupt flag and send the 16-bit data
-  IFS0CLR = _IFS0_INT4IF_MASK;
-  SPIOperate_SPI1_Send16(TheData);
-
-  // Wait for the SS1 line to rise
-  while (false == SPIOperate_HasSS1_Risen()) {
-    // Do nothing
-  }
-}
-/****************************************************************************
- Function
-    SPIOperate_SPI1_Send32Wait
-
- Description
-   Writes the 32-bit data to the selected SPI Module data register and waits
-   for the SS line to rise. NOTE: this is blocking code and should only be 
-   used when the bit-time on the SPI is sufficiently fast so as need to wait
-   less than 200 micro-seconds to complete.
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-void SPIOperate_SPI1_Send32Wait(uint32_t TheData)
-{
-  // not needed for ME218a Labs
-}
-/****************************************************************************
- Function
-    SPIOperate_ReadData
-
- Description
-   Reads the data register for the selected SPI Module. Note: If the selected
-   module is in 8-bit or 16-bit mode, then you should cast the result of this
-   function to a uint8_t or uint16_t before assignment to a result variable.   
-****************************************************************************/
-uint32_t SPIOperate_ReadData(SPI_Module_t WhichModule)
-{
-  // not needed for ME218a Labs
-}
-/****************************************************************************
- Function
-    SPIOperate_HasSS1_Risen
- Description
-   Tests if the SS1 line has risen since the last time this
-   function was called.
-   Note: This is an event checking function, not a state test. If the SS line 
-   is found to have risen, then the hardware will be reset until the next time
-   that data is written to the SPI module. After a call to this function 
-   returns true, subsequent calls will return false until new data is written
-   and another rising edge on the SS line is detected.
-  Note: separate functions provided for SS1 & SS2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-bool SPIOperate_HasSS1_Risen(void)
-{
-  bool ReturnVal = true;
-  if(IFS0bits.INT4IF == true){  // INT4IF is asserted at end of a transmission
-    IFS0CLR = _IFS0_INT4IF_MASK;   // clear INT4IF with special syntax
-  } else {
-    ReturnVal = false;
-  }
-  return ReturnVal;
-}
-
-/****************************************************************************
- Function
-    SPIOperate_HasSS2_Risen
- Description
-   Tests if the SS2 line has gone low then back high since the last time this
-   function was called.
-   Note: This is an event checking function, not a state test. If the SS line 
-   is found to have risen, then the hardware will be reset until the next time
-   that data is written to the SPI module. After a call to this function 
-   returns true, subsequent calls will return false until new data is written
-   and another rising edge on the SS line is detected.
-  Note: separate functions provided for SS1 & SS2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-****************************************************************************/
-bool SPIOperate_HasSS2_Risen(void)
-{
-  // not needed for ME218a
-}
-
 
 //*********************************
 // private functions
@@ -892,4 +733,115 @@ static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge)
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth) 
 {
   return (DataWidth == SPI_8BIT || DataWidth == SPI_16BIT || DataWidth == SPI_32BIT);
+}
+
+// Send one byte over SPI
+void LCD_SendByte(uint8_t data) {
+    SPI1BUF = data;
+
+    while (!SPI1STATbits.SPIRBF) {
+    }
+
+    volatile uint8_t dummy = (uint8_t)SPI1BUF;
+    (void)dummy;
+}
+
+// Send a command to LCD
+void LCD_Command(uint8_t cmd) {
+    LATAbits.LATA0 = 0;  // CS low
+    LATAbits.LATA2 = 0;  // DC low = command
+
+    LCD_SendByte(cmd);
+
+    LATAbits.LATA0 = 1;  // CS high
+}
+
+// Send data to LCD
+void LCD_Data(uint8_t data) {
+    LATAbits.LATA0 = 0;  // CS low
+    LATAbits.LATA2 = 1;  // DC high = data
+
+    LCD_SendByte(data);
+
+    LATAbits.LATA0 = 1;  // CS high
+}
+
+void LCD_Delay(void) {
+    for (volatile int i = 0; i < 200000; i++) {
+        // Do nothing
+    }
+}
+
+void LCD_TestRow(void) {
+
+    LCD_Delay();
+
+    LCD_Command(0x01);  // Software reset
+    LCD_Delay();
+
+    LCD_Command(0x11);  // Sleep out
+    LCD_Delay();
+
+    LCD_Command(0x3A);  // Pixel format
+    LCD_Data(0x55);     // RGB565, 16 bits per pixel
+
+    LCD_Command(0x29);  // Display ON
+    LCD_Delay();
+
+    // Set columns 0 through 319
+    LCD_Command(0x2A);
+    LCD_Data(0x00);
+    LCD_Data(0x00);
+    LCD_Data(0x01);
+    LCD_Data(0x3F);
+
+    // Set rows 0 through 479
+    LCD_Command(0x2B);
+    LCD_Data(0x00);  // Start row high byte
+    LCD_Data(0x00);  // Start row low byte
+    LCD_Data(0xFF);  // End row high byte
+    LCD_Data(0xFF);  // End row low byte
+
+    // Write pixels
+    LCD_Command(0x2C);
+
+    LCD_Command(0x2C);  // Begin writing pixel data
+
+    for (int i = 0; i < 320 * 480; i++) {
+        LCD_Data(0xFF);  // Red high byte
+        LCD_Data(0xFF);  // Red low byte
+    }
+}
+
+int main(void) {
+    SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
+    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
+    SPISetup_SetBitTime(SPI_SPI1, 100);       // Set the SPI bit time to 10000 ns (100 kHz)
+    SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);             // Manual control SS output
+    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
+    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);   // Set the clock idle state to low
+    SPISetup_SetActiveEdge(SPI_SPI1, SPI_FIRST_EDGE);   // Set the active clock edge to the second edge
+    SPISetup_SetXferWidth(SPI_SPI1, SPI_8BIT);          // Set the transfer width to 16 bits
+    SPISetEnhancedBuffer(SPI_SPI1, false);               // Enable the enhanced buffer
+
+    ANSELAbits.ANSA0 = 0;
+
+    RPA0R = 0;
+    RPA2R = 0;
+
+    LATAbits.LATA0 = 1;  // CS inactive
+    LATAbits.LATA2 = 1;  // DC idle high
+
+    TRISAbits.TRISA0 = 0;
+    TRISAbits.TRISA2 = 0;
+
+    SPISetup_EnableSPI(SPI_SPI1);
+
+    LCD_TestRow();
+
+    LCD_Command(0b00010000); // sleep in
+
+    while (1) {
+
+    }
 }
