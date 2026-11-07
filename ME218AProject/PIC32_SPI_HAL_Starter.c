@@ -38,7 +38,6 @@ static bool isSPI_SamplePhaseLegal( SPI_SamplePhase_t WhichPhase);
 static bool isClockStateLegal( SPI_Clock_t WhichState);
 static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge);
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth);
-int main(void);
 
 /*---------------------------- Module Variables ---------------------------*/
   // these will allow us to reference both SPI1 & SPI2 through these pointers
@@ -578,7 +577,7 @@ void SPIOperate_SPI1_Send8Wait(uint8_t TheData)
   SPIOperate_SPI1_Send8(TheData);
 
   // Wait for the transmission to complete
-  while (!SPI1STATbits.SRMT);
+  while (!SPI1STATbits.SRMT || !SPI1STATbits.SPITBE);
 
   while (!SPI1STATbits.SPIRBE) {
       (void) SPI1BUF;
@@ -733,115 +732,4 @@ static bool isClockEdgeLegal( SPI_ActiveEdge_t WhichEdge)
 static bool isXferWidthLegal(SPI_XferWidth_t DataWidth) 
 {
   return (DataWidth == SPI_8BIT || DataWidth == SPI_16BIT || DataWidth == SPI_32BIT);
-}
-
-// Send one byte over SPI
-void LCD_SendByte(uint8_t data) {
-    SPI1BUF = data;
-
-    while (!SPI1STATbits.SPIRBF) {
-    }
-
-    volatile uint8_t dummy = (uint8_t)SPI1BUF;
-    (void)dummy;
-}
-
-// Send a command to LCD
-void LCD_Command(uint8_t cmd) {
-    LATAbits.LATA0 = 0;  // CS low
-    LATAbits.LATA2 = 0;  // DC low = command
-
-    LCD_SendByte(cmd);
-
-    LATAbits.LATA0 = 1;  // CS high
-}
-
-// Send data to LCD
-void LCD_Data(uint8_t data) {
-    LATAbits.LATA0 = 0;  // CS low
-    LATAbits.LATA2 = 1;  // DC high = data
-
-    LCD_SendByte(data);
-
-    LATAbits.LATA0 = 1;  // CS high
-}
-
-void LCD_Delay(void) {
-    for (volatile int i = 0; i < 200000; i++) {
-        // Do nothing
-    }
-}
-
-void LCD_TestRow(void) {
-
-    LCD_Delay();
-
-    LCD_Command(0x01);  // Software reset
-    LCD_Delay();
-
-    LCD_Command(0x11);  // Sleep out
-    LCD_Delay();
-
-    LCD_Command(0x3A);  // Pixel format
-    LCD_Data(0x55);     // RGB565, 16 bits per pixel
-
-    LCD_Command(0x29);  // Display ON
-    LCD_Delay();
-
-    // Set columns 0 through 319
-    LCD_Command(0x2A);
-    LCD_Data(0x00);
-    LCD_Data(0x00);
-    LCD_Data(0x01);
-    LCD_Data(0x3F);
-
-    // Set rows 0 through 479
-    LCD_Command(0x2B);
-    LCD_Data(0x00);  // Start row high byte
-    LCD_Data(0x00);  // Start row low byte
-    LCD_Data(0xFF);  // End row high byte
-    LCD_Data(0xFF);  // End row low byte
-
-    // Write pixels
-    LCD_Command(0x2C);
-
-    LCD_Command(0x2C);  // Begin writing pixel data
-
-    for (int i = 0; i < 320 * 480; i++) {
-        LCD_Data(0xFF);  // Red high byte
-        LCD_Data(0xFF);  // Red low byte
-    }
-}
-
-int main(void) {
-    SPISetup_BasicConfig(SPI_SPI1);                                 // Disable SPI, configure basic settings first
-    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);          // Leader mode, with sample phase in the middle
-    SPISetup_SetBitTime(SPI_SPI1, 100);       // Set the SPI bit time to 10000 ns (100 kHz)
-    SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);             // Manual control SS output
-    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);             // Map SD01 to RA1
-    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);   // Set the clock idle state to low
-    SPISetup_SetActiveEdge(SPI_SPI1, SPI_FIRST_EDGE);   // Set the active clock edge to the second edge
-    SPISetup_SetXferWidth(SPI_SPI1, SPI_8BIT);          // Set the transfer width to 16 bits
-    SPISetEnhancedBuffer(SPI_SPI1, false);               // Enable the enhanced buffer
-
-    ANSELAbits.ANSA0 = 0;
-
-    RPA0R = 0;
-    RPA2R = 0;
-
-    LATAbits.LATA0 = 1;  // CS inactive
-    LATAbits.LATA2 = 1;  // DC idle high
-
-    TRISAbits.TRISA0 = 0;
-    TRISAbits.TRISA2 = 0;
-
-    SPISetup_EnableSPI(SPI_SPI1);
-
-    LCD_TestRow();
-
-    LCD_Command(0b00010000); // sleep in
-
-    while (1) {
-
-    }
 }

@@ -1,0 +1,41 @@
+/* 
+ * File:   LCD_HAL.h
+ * Author: Michelle
+ *
+ * Created on November 6, 2026
+ */
+
+#ifndef LCD_HAL_H
+#define	LCD_HAL_H
+
+#include "PIC32_SPI_HAL.h"
+
+// select if we're using fridge or kitchen display
+typedef enum {
+    LCD_KITCHEN = 0,
+    LCD_FRIDGE = 1
+} LCD_Display_t;
+
+/****************************************************************************
+ Function
+  LCD_GPIOInit
+
+ Description
+  Initializes the pins used for the LCD display. This function should be 
+  called once at the beginning of the program.
+****************************************************************************/
+void LCD_GPIOInit(SPI_PinMap_t Which_KCSPin, SPI_PinMap_t Which_FCSPin, SPI_PinMap_t Which_DCPin);
+
+/****************************************************************************
+ Function
+  LCD_Init
+
+ Description
+  Initializes the LCD for the specified display (kitchen or fridge). This 
+  function should be called once at the beginning of the program after 
+  LCD_GPIOInit. Kitchen display is set into landscape mode, while fridge 
+  display is set into portrait mode.
+****************************************************************************/
+bool LCD_Init(LCD_Display_t WhichDisplay);
+
+#endif	/* LCD_HAL_H */
