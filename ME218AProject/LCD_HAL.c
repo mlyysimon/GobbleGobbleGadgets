@@ -82,6 +82,9 @@ static bool LCD_SetAddressWindow(LCD_Display_t WhichDisplay, uint16_t xStart, ui
 static void LCD_getDimensions(LCD_Display_t WhichDisplay, uint16_t * width, uint16_t * height);
 static uint8_t LCD_getHighByte(uint16_t value);
 static uint8_t LCD_getLowByte(uint16_t value);
+static bool LCD_BeginPixelWrite(LCD_Display_t WhichDisplay);
+static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length);
+static void LCD_EndPixelWrite(void);
 int main(void);
 
 /****************************************************************************
@@ -126,7 +129,6 @@ bool LCD_Init(LCD_Display_t WhichDisplay) {
     if (false == isLCD_DisplayLegal(WhichDisplay)) {
         returnVal = false;
     } else {
-
         // Software reset
         LCD_SendCommandWithData(WhichDisplay, 0x01, NULL, 0);
         LCD_DelayMs(RESET_DELAY);
@@ -144,12 +146,43 @@ bool LCD_Init(LCD_Display_t WhichDisplay) {
         if (LCD_KITCHEN == WhichDisplay) {
             orientationData = 0x20; // landscape mode
         } else {
-            orientationData = 0x00; // portrait mode
+            orientationData = 0x48; // portrait mode
         }
         LCD_SendCommandWithData(WhichDisplay, 0x36, &orientationData, 1);
 
         // Turn on the display
         LCD_SendCommandWithData(WhichDisplay, 0x29, NULL, 0);
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_DrawPixel
+
+ Description
+  Draw a single pixel on the display
+****************************************************************************/
+bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t color) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+        returnVal = false;
+    } else {
+        // Set the address window to a specific point
+        if (LCD_SetAddressWindow(WhichDisplay, x, y, x, y)) {
+            // Prepare for data transmission to appropriate display
+            LCD_BeginPixelWrite(WhichDisplay);
+            
+            uint8_t pixelData[2] = {LCD_getHighByte(color), LCD_getLowByte(color)};
+
+            LCD_WritePixelChunk(pixelData, 2);
+
+            LCD_EndPixelWrite();
+        } else {
+            returnVal = false;
+        }
     }
 
     return returnVal;
@@ -338,8 +371,124 @@ static bool LCD_SetAddressWindow(LCD_Display_t WhichDisplay, uint16_t xStart, ui
     return returnVal;
 }
 
-// Test Harness
+/****************************************************************************
+ Function
+  LCD_BeginPixelWrite
 
+ Description
+  Prepare the LCD to receive a data stream for the LCD pixels by sending
+  the RAM write command and setting DC Pin high for data mode.
+****************************************************************************/
+static bool LCD_BeginPixelWrite(LCD_Display_t WhichDisplay) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+        returnVal = false;
+    } else {
+        // Set to command mode
+        *clrLATRegisters[DCPin] = mapPinMap2BitPosn[DCPin];
+
+        // Select the requested display
+        LCD_SelectDisplay(WhichDisplay);
+
+        // Send the write pixel command
+        SPIOperate_SPI1_Send8Wait(0x2C);
+
+        // Set to data mode
+        *setLATRegisters[DCPin] = mapPinMap2BitPosn[DCPin];
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_WritePixelChunk
+
+ Description
+  Write pixels to the LCD display. Wait for transmit buffer to be empty
+  every 8 transmissions.
+****************************************************************************/
+static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length) {
+    bool returnVal = true;
+
+    if (NULL == data && length > 0) {
+        returnVal = false;
+    } else {
+        for (uint16_t i = 0; i < length; i++) {
+            if (i % 8 == 7) {
+                SPIOperate_SPI1_Send8Wait(data[i]);
+            } else {
+                SPIOperate_SPI1_Send8(data[i]);
+            }
+        }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_EndPixelWrite
+
+ Description
+  Check that shift register is empty, waits for transmission to complete,
+  and deselects display
+****************************************************************************/
+static void LCD_EndPixelWrite(void) {
+    while (!SPI1STATbits.SRMT || !SPI1STATbits.SPITBE);
+
+    LCD_DeselectDisplays();
+}
+
+// Test Harness
+    
 int main(void) {
-    while(1);
+    // Configure SPI1 for the LCD
+    SPISetup_BasicConfig(SPI_SPI1);
+    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);
+    SPISetup_SetBitTime(SPI_SPI1, 100); // 1 MHz
+    SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);
+    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);
+    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);
+    SPISetup_SetActiveEdge(SPI_SPI1, SPI_FIRST_EDGE);
+    SPISetup_SetXferWidth(SPI_SPI1, SPI_8BIT);
+    SPISetEnhancedBuffer(SPI_SPI1, true);
+    SPISetup_EnableSPI(SPI_SPI1);
+
+    // Configure LCD control pins
+    LCD_GPIOInit(SPI_NO_PIN, SPI_RPA0, SPI_RPA2);
+
+    // Initialize fridge display in portrait mode
+    LCD_Init(LCD_FRIDGE);
+
+    // Select entire fridge display (320 x 480)
+    LCD_SetAddressWindow(LCD_FRIDGE, 0, 0, 319, 479);
+
+    // Begin writing pixels
+    LCD_BeginPixelWrite(LCD_FRIDGE);
+
+    // 8 white RGB565 pixels = 16 bytes
+    uint8_t whitePixels[16];
+
+    for (uint8_t i = 0; i < 16; i++) {
+        whitePixels[i] = 0xFF;
+    }
+
+    // Fill all 153,600 pixels with white
+    for (uint32_t i = 0; i < (320UL * 480UL) / 8; i++) {
+        LCD_WritePixelChunk(whitePixels, 16);
+    }
+
+    // Finish writing and release CS
+    LCD_EndPixelWrite();
+
+    // Draw one red pixel at (1,1)
+    LCD_DrawPixel(LCD_FRIDGE, 160, 240, 0xF800);
+
+    while (1) {
+    }
+
+    return 0;
+
 }

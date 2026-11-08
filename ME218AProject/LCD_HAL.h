@@ -8,6 +8,8 @@
 #ifndef LCD_HAL_H
 #define	LCD_HAL_H
 
+#include <stdbool.h>
+#include <stdint.h>
 #include "PIC32_SPI_HAL.h"
 
 // select if we're using fridge or kitchen display
@@ -37,5 +39,14 @@ void LCD_GPIOInit(SPI_PinMap_t Which_KCSPin, SPI_PinMap_t Which_FCSPin, SPI_PinM
   display is set into portrait mode.
 ****************************************************************************/
 bool LCD_Init(LCD_Display_t WhichDisplay);
+
+/****************************************************************************
+ Function
+  LCD_DrawPixel
+
+ Description
+  Draw a single pixel on the display
+****************************************************************************/
+bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t color);
 
 #endif	/* LCD_HAL_H */
