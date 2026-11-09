@@ -144,9 +144,9 @@ bool LCD_Init(LCD_Display_t WhichDisplay) {
         // set the orientation of the display
         uint8_t orientationData;
         if (LCD_KITCHEN == WhichDisplay) {
-            orientationData = 0x20; // landscape mode
+            orientationData = 0x28; // landscape mode (1,1 on top left when pins are on the right side)
         } else {
-            orientationData = 0x48; // portrait mode
+            orientationData = 0x48; // portrait mode (1,1 on top left when pins are on the bottom)
         }
         LCD_SendCommandWithData(WhichDisplay, 0x36, &orientationData, 1);
 
@@ -178,6 +178,53 @@ bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t 
             uint8_t pixelData[2] = {LCD_getHighByte(color), LCD_getLowByte(color)};
 
             LCD_WritePixelChunk(pixelData, 2);
+
+            LCD_EndPixelWrite();
+        } else {
+            returnVal = false;
+        }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_FillRectangle
+
+ Description
+  Draw a rectangle on the display
+****************************************************************************/
+bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, uint16_t color) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+        returnVal = false;
+    } else {
+        if (LCD_SetAddressWindow(WhichDisplay, xStart, yStart, xEnd, yEnd)) {
+            LCD_BeginPixelWrite(WhichDisplay);
+            
+            // Create a buffer holding 8 pixels
+            uint8_t pixelData[16];
+
+            for (uint8_t i = 0; i < 16; i += 2) {
+                pixelData[i] = LCD_getHighByte(color);
+                pixelData[i + 1] = LCD_getLowByte(color);
+            }
+
+            // Calculate amount of pixels to send
+            uint32_t pixelsRemaining = (uint32_t)(xEnd - xStart + 1) * (yEnd - yStart + 1);
+
+            // Send 8 pixels at a time and keep track of how many are left
+            while (pixelsRemaining >= 8) {
+                LCD_WritePixelChunk(pixelData, 16);
+                pixelsRemaining -= 8;
+            }
+
+            // Send any remaining pixels
+            if (pixelsRemaining > 0) {
+                LCD_WritePixelChunk(pixelData, pixelsRemaining * 2);
+            }
 
             LCD_EndPixelWrite();
         } else {
@@ -442,12 +489,11 @@ static void LCD_EndPixelWrite(void) {
 }
 
 // Test Harness
-    
 int main(void) {
     // Configure SPI1 for the LCD
     SPISetup_BasicConfig(SPI_SPI1);
     SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);
-    SPISetup_SetBitTime(SPI_SPI1, 100); // 1 MHz
+    SPISetup_SetBitTime(SPI_SPI1, 100); // 10 MHz
     SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);
     SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);
     SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);
@@ -457,34 +503,25 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);
 
     // Configure LCD control pins
-    LCD_GPIOInit(SPI_NO_PIN, SPI_RPA0, SPI_RPA2);
+    LCD_GPIOInit(SPI_RPA0, SPI_NO_PIN, SPI_RPA2);
 
-    // Initialize fridge display in portrait mode
-    LCD_Init(LCD_FRIDGE);
+    // Initialize kitchen display in landscape mode
+    LCD_Init(LCD_KITCHEN);
 
-    // Select entire fridge display (320 x 480)
-    LCD_SetAddressWindow(LCD_FRIDGE, 0, 0, 319, 479);
+    // Fill entire screen light blue
+    LCD_FillRectangle(LCD_KITCHEN, 0, 0, LONG - 1, SHORT - 1, 0xAE9D);
 
-    // Begin writing pixels
-    LCD_BeginPixelWrite(LCD_FRIDGE);
+    // Create a red rectangle
+    LCD_FillRectangle(LCD_KITCHEN, 20, 20, 120, 120, 0xF800);
 
-    // 8 white RGB565 pixels = 16 bytes
-    uint8_t whitePixels[16];
+    // Create a green rectangle below red
+    LCD_FillRectangle(LCD_KITCHEN, 20, 150, 120, 250, 0x07E0);
 
-    for (uint8_t i = 0; i < 16; i++) {
-        whitePixels[i] = 0xFF;
-    }
+    // Create a purple rectangle to the right of red
+    LCD_FillRectangle(LCD_KITCHEN, 150, 20, 250, 120, 0x881F);
 
-    // Fill all 153,600 pixels with white
-    for (uint32_t i = 0; i < (320UL * 480UL) / 8; i++) {
-        LCD_WritePixelChunk(whitePixels, 16);
-    }
-
-    // Finish writing and release CS
-    LCD_EndPixelWrite();
-
-    // Draw one red pixel at (1,1)
-    LCD_DrawPixel(LCD_FRIDGE, 160, 240, 0xF800);
+    // Replace purple rectangle with white rectangle
+    LCD_FillRectangle(LCD_KITCHEN, 150, 20, 250, 120, 0xFFFF);
 
     while (1) {
     }
