@@ -55,8 +55,8 @@
 /*----------------------------- Module Defines ----------------------------*/
 #define SYS_FREQ 40000000UL // Running at 40 MHz
 #define ms_SCALE (SYS_FREQ / 2000UL) // Core Timer counts per millisecond
-#define RESET_DELAY 5
-#define SLPOUT_DELAY 5
+#define RESET_DELAY 100
+#define SLPOUT_DELAY 100
 #define LONG 480
 #define SHORT 320
 
@@ -198,27 +198,7 @@ bool LCD_Init(LCD_Display_t WhichDisplay) {
   Draw a single pixel on the display
 ****************************************************************************/
 bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t color) {
-    bool returnVal = true;
-
-    if (false == isLCD_DisplayLegal(WhichDisplay)) {
-        returnVal = false;
-    } else {
-        // Set the address window to a specific point
-        if (LCD_SetAddressWindow(WhichDisplay, x, y, x, y)) {
-            // Prepare for data transmission to appropriate display
-            LCD_BeginPixelWrite(WhichDisplay);
-            
-            uint8_t pixelData[2] = {LCD_getHighByte(color), LCD_getLowByte(color)};
-
-            LCD_WritePixelChunk(pixelData, 2);
-
-            LCD_EndPixelWrite();
-        } else {
-            returnVal = false;
-        }
-    }
-
-    return returnVal;
+    return LCD_FillRectangle(WhichDisplay, x, y, x, y, color);
 }
 
 /****************************************************************************
@@ -264,20 +244,100 @@ bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t ySt
   Fill the entire screen one color
 ****************************************************************************/
 bool LCD_FillScreen(LCD_Display_t WhichDisplay, uint16_t color) {
+    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+        return false;
+    }
+
+    uint16_t width;
+    uint16_t height;
+
+    // get dimensions for display
+    LCD_getDimensions(WhichDisplay, &width, &height);
+
+    // fill display
+    return LCD_FillRectangle(WhichDisplay, 0, 0, width - 1, height - 1, color);
+}
+
+/****************************************************************************
+ Function
+  LCD_DrawChar
+
+ Description
+  Draw a single character using FontStuff
+****************************************************************************/
+bool LCD_DrawChar(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, char character, uint16_t textColor, uint16_t backgroundColor, uint8_t scale) {
     bool returnVal = true;
 
-    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+    if (false == isLCD_DisplayLegal(WhichDisplay) || (unsigned char)character < 32 || (unsigned char)character > 127 || scale == 0) {
         returnVal = false;
     } else {
-    
-        uint16_t width;
-        uint16_t height;
 
-        // get dimensions for display
-        LCD_getDimensions(WhichDisplay, &width, &height);
+        uint32_t xEnd = x + (4 * scale) - 1;
+        uint32_t yEnd = y + (6 * scale) - 1;
 
-        // fill display
-        LCD_FillRectangle(WhichDisplay, 0, 0, width - 1, height - 1, color);
+        if (xEnd > UINT16_MAX || yEnd > UINT16_MAX) {
+            returnVal = false;
+        } else if (LCD_SetAddressWindow(WhichDisplay, x, y, xEnd, yEnd)) {
+            LCD_BeginPixelWrite(WhichDisplay);
+
+            uint8_t textData[2] = {LCD_getHighByte(textColor), LCD_getLowByte(textColor)};
+            uint8_t backgroundData[2] = {LCD_getHighByte(backgroundColor), LCD_getLowByte(backgroundColor)};
+        
+            for (uint8_t row = 0; row < 6; row++) {
+                uint8_t rowBits = getFontLine(character, row);
+
+                // Repeat each font row vertically
+                for (uint8_t rowScale = 0; rowScale < scale; rowScale++) {
+
+                    for (uint8_t col = 0; col < 4; col++) {
+                        const uint8_t * pixelData;
+
+                        if (rowBits & (1 << (3 - col))) {
+                            pixelData = textData;
+                        } else {
+                            pixelData = backgroundData;
+                        }
+
+                        // Repeat each font pixel horizontally
+                        for (uint8_t colScale = 0; colScale < scale; colScale++) {
+                            LCD_WritePixelChunk(pixelData, 2);
+                        }
+                    }
+                }
+            }
+
+            LCD_EndPixelWrite();
+        } else {
+            returnVal = false;
+        }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_DrawString
+
+ Description
+  Draw a string of characters using FontStuff
+****************************************************************************/
+bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const char *text, uint16_t textColor, uint16_t backgroundColor, uint8_t scale) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay) || text == NULL || scale == 0) {
+        returnVal = false;
+    } else {
+        int32_t currentX = x;
+
+        for (uint32_t character = 0; text[character] != '\0'; character++) {
+            if (LCD_DrawChar(WhichDisplay, currentX, y, text[character], textColor, backgroundColor, scale)) {
+                currentX += 4 * scale;
+            } else {
+                returnVal = false;
+                break;
+            }
+        }
     }
 
     return returnVal;
@@ -515,6 +575,11 @@ static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length) {
 
         // Queue the next byte for transmission
         SPIOperate_SPI1_Send8(data[i]);
+
+        // if there's data in receive buffer, clear
+        while (!SPI1STATbits.SPIRBE) {
+            (void) SPI1BUF;
+        }
     }
 
     return true;
@@ -529,6 +594,11 @@ static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length) {
 ****************************************************************************/
 static void LCD_EndPixelWrite(void) {
     while (!SPI1STATbits.SRMT || !SPI1STATbits.SPITBE);
+
+    // Discard any remaining received data
+    while (!SPI1STATbits.SPIRBE) {
+        (void) SPI1BUF;
+    }
 
     LCD_DeselectDisplays();
 }
@@ -553,14 +623,16 @@ int main(void) {
     // Initialize kitchen display in landscape mode
     LCD_Init(LCD_KITCHEN);
 
-    // Fill entire screen dark blue
-    LCD_FillScreen(LCD_KITCHEN, 0x00FF);
+    LCD_FillScreen(LCD_KITCHEN, 0x0000);
 
-    // Create a black rectangle in center
-    LCD_FillRectangle(LCD_KITCHEN, 190, 110, 290, 210, 0x0000);
+    // Write a sentence
+    LCD_DrawString(LCD_KITCHEN, 20, 100, "Hello World!", 0xFFFF, 0x0000, 5);
 
-    // Create a red rectangle
-    LCD_FillRectangle(LCD_KITCHEN, 227, 147, 253, 173, 0xF800);
+    // Write a sentence
+    LCD_DrawString(LCD_KITCHEN, 20, 150, "  Welcome to the kitchen display!  ", 0x0000, 0xFCA5, 3);
+
+    // Write a sentence
+    LCD_DrawString(LCD_KITCHEN, 20, 200, "1234567890!@#$^&*()", 0xFFFF, 0x0000, 3);
 
     while (1) {
     }

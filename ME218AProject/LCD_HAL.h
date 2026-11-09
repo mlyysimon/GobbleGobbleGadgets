@@ -67,4 +67,22 @@ bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t ySt
 ****************************************************************************/
 bool LCD_FillScreen(LCD_Display_t WhichDisplay, uint16_t color);
 
+/****************************************************************************
+ Function
+  LCD_DrawChar
+
+ Description
+  Draw a single character using FontStuff
+****************************************************************************/
+bool LCD_DrawChar(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, char character, uint16_t textColor, uint16_t backgroundColor, uint8_t scale);
+
+/****************************************************************************
+ Function
+  LCD_DrawString
+
+ Description
+  Draw a string of characters using FontStuff
+****************************************************************************/
+bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const char *text, uint16_t textColor, uint16_t backgroundColor, uint8_t scale);
+
 #endif	/* LCD_HAL_H */
