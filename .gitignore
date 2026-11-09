@@ -9,6 +9,7 @@
 # Local MPLAB settings (specific to my hardware)
 **/.vscode/*.mplab-local.json
 **/.vscode/*.mplab.json
+**/.vscode/tasks.json
 
 # Local VS Code settings (specific to my computer)
 **/.vscode/settings.json

@@ -8,6 +8,39 @@
  -------------- ---     --------
   11/06/26      MS      Started Coding
 *****************************************************************************/
+// PIC32MX170F256B Configuration Bit Settings for ME218 operating at 40MHz from internal fast oscillator (8Mhz)
+
+// 'C' source line config statements
+
+// DEVCFG3
+#pragma config USERID = 0xFFFF          // Enter Hexadecimal value (Enter Hexadecimal value)
+#pragma config PMDL1WAY = OFF           // Peripheral Module Disable Configuration (Allow multiple reconfigurations)
+#pragma config IOL1WAY = OFF            // Peripheral Pin Select Configuration (Allow multiple reconfigurations)
+
+// DEVCFG2
+#pragma config FPLLIDIV = DIV_2         // PLL Input Divider (2x Divider)
+#pragma config FPLLMUL = MUL_20         // PLL Multiplier (20x Multiplier)
+#pragma config FPLLODIV = DIV_2         // System PLL Output Clock Divider (PLL Divide by 2)
+
+// DEVCFG1
+#pragma config FNOSC = FRCPLL           // Oscillator Selection Bits (Fast RC Osc with PLL)
+#pragma config FSOSCEN = OFF            // Secondary Oscillator Enable (Disabled)
+#pragma config IESO = OFF               // Internal/External Switch Over (Disabled)
+#pragma config POSCMOD = OFF            // Primary Oscillator Configuration (Primary osc disabled)
+#pragma config OSCIOFNC = OFF           // CLKO Output Signal Active on the OSCO Pin (Disabled)
+#pragma config FPBDIV = DIV_2           // Peripheral Clock Divisor (Pb_Clk is Sys_Clk/2)
+#pragma config FCKSM = CSDCMD           // Clock Switching and Monitor Selection (Clock Switch Disable, FSCM Disabled)
+#pragma config WDTPS = PS1048576        // Watchdog Timer Postscaler (1:1048576)
+#pragma config WINDIS = OFF             // Watchdog Timer Window Enable (Watchdog Timer is in Non-Window Mode)
+#pragma config FWDTEN = OFF             // Watchdog Timer Enable (WDT Disabled (SWDTEN Bit Controls))
+#pragma config FWDTWINSZ = WINSZ_25     // Watchdog Timer Window Size (Window Size is 25%)
+
+// DEVCFG0
+#pragma config JTAGEN = OFF             // JTAG Enable (JTAG Disabled)
+#pragma config ICESEL = ICS_PGx1        // ICE/ICD Comm Channel Select (Communicate on PGEC1/PGED1)
+#pragma config PWP = OFF                // Program Flash Write Protect (Disable)
+#pragma config BWP = OFF                // Boot Flash Write Protect bit (Protection Disabled)
+#pragma config CP = OFF                 // Code Protect (Protection Disabled)
 
 /*----------------------------- Include Files -----------------------------*/
 #include <xc.h>
@@ -204,32 +237,47 @@ bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t ySt
         if (LCD_SetAddressWindow(WhichDisplay, xStart, yStart, xEnd, yEnd)) {
             LCD_BeginPixelWrite(WhichDisplay);
             
-            // Create a buffer holding 8 pixels
-            uint8_t pixelData[16];
-
-            for (uint8_t i = 0; i < 16; i += 2) {
-                pixelData[i] = LCD_getHighByte(color);
-                pixelData[i + 1] = LCD_getLowByte(color);
-            }
+            uint8_t pixelData[2] = {LCD_getHighByte(color), LCD_getLowByte(color)};
 
             // Calculate amount of pixels to send
             uint32_t pixelsRemaining = (uint32_t)(xEnd - xStart + 1) * (yEnd - yStart + 1);
 
-            // Send 8 pixels at a time and keep track of how many are left
-            while (pixelsRemaining >= 8) {
-                LCD_WritePixelChunk(pixelData, 16);
-                pixelsRemaining -= 8;
-            }
-
-            // Send any remaining pixels
-            if (pixelsRemaining > 0) {
-                LCD_WritePixelChunk(pixelData, pixelsRemaining * 2);
+            while (pixelsRemaining > 0) {
+                LCD_WritePixelChunk(pixelData, 2);
+                pixelsRemaining --;
             }
 
             LCD_EndPixelWrite();
         } else {
             returnVal = false;
         }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_FillScreen
+
+ Description
+  Fill the entire screen one color
+****************************************************************************/
+bool LCD_FillScreen(LCD_Display_t WhichDisplay, uint16_t color) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay)) {
+        returnVal = false;
+    } else {
+    
+        uint16_t width;
+        uint16_t height;
+
+        // get dimensions for display
+        LCD_getDimensions(WhichDisplay, &width, &height);
+
+        // fill display
+        LCD_FillRectangle(WhichDisplay, 0, 0, width - 1, height - 1, color);
     }
 
     return returnVal;
@@ -457,23 +505,20 @@ static bool LCD_BeginPixelWrite(LCD_Display_t WhichDisplay) {
   every 8 transmissions.
 ****************************************************************************/
 static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length) {
-    bool returnVal = true;
-
     if (NULL == data && length > 0) {
-        returnVal = false;
-    } else {
-        for (uint16_t i = 0; i < length; i++) {
-            if (i % 8 == 7) {
-                SPIOperate_SPI1_Send8Wait(data[i]);
-            } else {
-                SPIOperate_SPI1_Send8(data[i]);
-            }
-        }
+        return false;
     }
 
-    return returnVal;
-}
+    for (uint16_t i = 0; i < length; i++) {
+        // Wait until the SPI transmit FIFO has room
+        while (SPI1STATbits.SPITBF);
 
+        // Queue the next byte for transmission
+        SPIOperate_SPI1_Send8(data[i]);
+    }
+
+    return true;
+}
 /****************************************************************************
  Function
   LCD_EndPixelWrite
@@ -508,20 +553,14 @@ int main(void) {
     // Initialize kitchen display in landscape mode
     LCD_Init(LCD_KITCHEN);
 
-    // Fill entire screen light blue
-    LCD_FillRectangle(LCD_KITCHEN, 0, 0, LONG - 1, SHORT - 1, 0xAE9D);
+    // Fill entire screen dark blue
+    LCD_FillScreen(LCD_KITCHEN, 0x00FF);
+
+    // Create a black rectangle in center
+    LCD_FillRectangle(LCD_KITCHEN, 190, 110, 290, 210, 0x0000);
 
     // Create a red rectangle
-    LCD_FillRectangle(LCD_KITCHEN, 20, 20, 120, 120, 0xF800);
-
-    // Create a green rectangle below red
-    LCD_FillRectangle(LCD_KITCHEN, 20, 150, 120, 250, 0x07E0);
-
-    // Create a purple rectangle to the right of red
-    LCD_FillRectangle(LCD_KITCHEN, 150, 20, 250, 120, 0x881F);
-
-    // Replace purple rectangle with white rectangle
-    LCD_FillRectangle(LCD_KITCHEN, 150, 20, 250, 120, 0xFFFF);
+    LCD_FillRectangle(LCD_KITCHEN, 227, 147, 253, 173, 0xF800);
 
     while (1) {
     }

@@ -58,4 +58,13 @@ bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t 
 ****************************************************************************/
 bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, uint16_t color);
 
+/****************************************************************************
+ Function
+  LCD_FillScreen
+
+ Description
+  Fill the entire screen one color
+****************************************************************************/
+bool LCD_FillScreen(LCD_Display_t WhichDisplay, uint16_t color);
+
 #endif	/* LCD_HAL_H */
