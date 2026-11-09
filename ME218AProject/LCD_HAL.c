@@ -118,6 +118,8 @@ static uint8_t LCD_getLowByte(uint16_t value);
 static bool LCD_BeginPixelWrite(LCD_Display_t WhichDisplay);
 static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length);
 static void LCD_EndPixelWrite(void);
+static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t y, uint16_t areaWidth, const char * text, uint32_t length, 
+                                uint16_t textColor, uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
 int main(void);
 
 /****************************************************************************
@@ -336,6 +338,117 @@ bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const ch
             } else {
                 returnVal = false;
                 break;
+            }
+        }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_DrawText
+
+ Description
+  Draw a string of characters with alignment and wrapping
+****************************************************************************/
+
+bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, const char *text, uint16_t textColor, 
+                    uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay) || text == NULL || scale == 0 || (alignment != LCD_ALIGN_LEFT &&
+        alignment != LCD_ALIGN_CENTER && alignment != LCD_ALIGN_RIGHT)) {
+        returnVal = false;
+    } else {
+        uint16_t displayWidth;
+        uint16_t displayHeight;
+        LCD_getDimensions(WhichDisplay, &displayWidth, &displayHeight);
+
+        // Validate text area coordinates
+        if (xStart > xEnd || yStart > yEnd || xEnd >= displayWidth || yEnd >= displayHeight) {
+            returnVal = false;
+        } else {
+            uint32_t areaWidth = (uint32_t)xEnd - xStart + 1;
+            uint32_t areaHeight = (uint32_t)yEnd - yStart + 1;
+
+            uint32_t charWidth = 4 * scale;
+            uint32_t charHeight = 6 * scale;
+
+            uint32_t maxCharsPerLine = areaWidth / charWidth;
+            uint32_t maxLines = areaHeight / charHeight;
+
+            uint32_t textIndex = 0;
+            uint32_t currentY = yStart;
+
+            if (maxCharsPerLine == 0 || maxLines == 0) {
+                returnVal = false;
+            } else {
+                for (uint32_t line = 0;
+                     line < maxLines && text[textIndex] != '\0'; line++) {
+
+                    if (text[textIndex] == '\0') {
+                        break;
+                    }
+
+                    uint32_t lineLength = 0;
+                    bool wrappedAtSpace = false;
+
+                    // Count characters that fit on this line
+                    while (lineLength < maxCharsPerLine && text[textIndex + lineLength] != '\0' && text[textIndex + lineLength] != '\n') {
+                        lineLength++;
+                    }
+
+                    // Wrap at the last space if a word is cut off
+                    if (lineLength == maxCharsPerLine && text[textIndex + lineLength] != '\0' && text[textIndex + lineLength] != '\n' && 
+                        text[textIndex + lineLength] != ' ' && text[textIndex + lineLength - 1] != ' ') {
+
+                        uint32_t searchLength = lineLength;
+
+                        while (searchLength > 0 && text[textIndex + searchLength - 1] != ' ') {
+                            searchLength--;
+                        }
+
+                        if (searchLength > 1 && text[textIndex + searchLength - 2] != ' ') {
+                            lineLength = searchLength - 1;
+                            wrappedAtSpace = true;
+                        }
+                    }
+
+                    // Handle a separator space immediately after a full line
+                    if (lineLength == maxCharsPerLine &&
+                        text[textIndex + lineLength] == ' ' &&
+                        text[textIndex + lineLength + 1] != '\0') {
+                        wrappedAtSpace = true;
+                    }
+
+                    // Draw this line with the requested alignment
+                    if (!LCD_DrawTextLine(WhichDisplay, xStart, (uint16_t)currentY, (uint16_t)areaWidth, text + textIndex, lineLength, textColor, 
+                        backgroundColor, scale, alignment)) {
+                        returnVal = false;
+                        break;
+                    }
+
+                    // Advance to the next portion of the string
+                    textIndex += lineLength;
+
+                    // Skip only the separator space used for wrapping
+                    if (wrappedAtSpace) {
+                        textIndex++;
+                    }
+
+                    // Handle explicit newline
+                    if (text[textIndex] == '\n') {
+                        textIndex++;
+                    }
+
+                    currentY += charHeight;
+                }
+
+                // Check whether the entire string was displayed
+                if (text[textIndex] != '\0') {
+                    returnVal = false;
+                }
             }
         }
     }
@@ -603,6 +716,51 @@ static void LCD_EndPixelWrite(void) {
     LCD_DeselectDisplays();
 }
 
+/****************************************************************************
+ Function
+  LCD_DrawTextLine
+
+ Description
+  Helper to draw text in correct alignment
+****************************************************************************/
+static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t y, uint16_t areaWidth, const char * text, uint32_t length, 
+                                uint16_t textColor, uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment) {
+    
+    bool returnVal = true;
+    
+    if (false == isLCD_DisplayLegal(WhichDisplay) || text == NULL || scale == 0) {
+        returnVal = false;
+    } else {
+        //Calculate lineWidth = character count * 4 (width of each character) * scale
+        uint32_t lineWidth = length * 4 * scale;
+        uint32_t currentX;
+
+        if (lineWidth <= areaWidth) {
+            // Set starting position based onf alignment
+            if (LCD_ALIGN_LEFT == alignment) {
+                currentX = xStart;
+            } else if (LCD_ALIGN_CENTER == alignment) {
+                currentX = xStart + (areaWidth - lineWidth) / 2;
+            } else {
+                currentX = xStart + areaWidth - lineWidth;
+            }
+
+            for (uint32_t i = 0; i < length; i++) {
+                if (!LCD_DrawChar(WhichDisplay, currentX, y, text[i], textColor, backgroundColor, scale)) {
+                    returnVal = false;
+                    break;
+                }
+
+                currentX += 4 * scale;
+            }
+        } else {
+            returnVal = false;
+        }
+    }
+
+    return returnVal;
+}
+
 // Test Harness
 int main(void) {
     // Configure SPI1 for the LCD
@@ -625,14 +783,11 @@ int main(void) {
 
     LCD_FillScreen(LCD_KITCHEN, 0x0000);
 
-    // Write a sentence
-    LCD_DrawString(LCD_KITCHEN, 20, 100, "Hello World!", 0xFFFF, 0x0000, 5);
+    LCD_DrawText(LCD_KITCHEN, 20, 20, 460, 140, "WELCOME TO GOBBLE GOBBLE GADGET'S KITCHEN", 0xFFFF, 0x0000, 5, LCD_ALIGN_CENTER);
 
-    // Write a sentence
-    LCD_DrawString(LCD_KITCHEN, 20, 150, "  Welcome to the kitchen display!  ", 0x0000, 0xFCA5, 3);
+    LCD_DrawText(LCD_KITCHEN, 20, 150, 280, 210, "THIS IS THE KITCHEN DISPLAY!", 0x07E0, 0x0000, 4, LCD_ALIGN_LEFT);
 
-    // Write a sentence
-    LCD_DrawString(LCD_KITCHEN, 20, 200, "1234567890!@#$^&*()", 0xFFFF, 0x0000, 3);
+    LCD_DrawText(LCD_KITCHEN, 20, 220, 460, 310, "READY?\n PRESS START TO BEGIN", 0xFFE0, 0x0000, 4, LCD_ALIGN_RIGHT);
 
     while (1) {
     }

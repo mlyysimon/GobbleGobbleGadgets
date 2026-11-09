@@ -18,6 +18,12 @@ typedef enum {
     LCD_FRIDGE = 1
 } LCD_Display_t;
 
+typedef enum {
+    LCD_ALIGN_LEFT,
+    LCD_ALIGN_CENTER,
+    LCD_ALIGN_RIGHT
+} LCD_Alignment_t;
+
 /****************************************************************************
  Function
   LCD_GPIOInit
@@ -84,5 +90,15 @@ bool LCD_DrawChar(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, char chara
   Draw a string of characters using FontStuff
 ****************************************************************************/
 bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const char *text, uint16_t textColor, uint16_t backgroundColor, uint8_t scale);
+
+/****************************************************************************
+ Function
+  LCD_DrawText
+
+ Description
+  Draw a string of characters with alignment and wrapping
+****************************************************************************/
+bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, const char *text, uint16_t textColor, 
+    uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
 
 #endif	/* LCD_HAL_H */
