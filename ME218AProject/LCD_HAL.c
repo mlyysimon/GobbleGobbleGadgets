@@ -60,6 +60,12 @@
 #define LONG 480
 #define SHORT 320
 
+#define TILE_SIZE 120
+#define TILE_GAP 20
+
+#define GRID_START_X 30
+#define GRID_START_Y 40
+
 /*---------------------------- Module Variables ---------------------------*/
 static SPI_PinMap_t Kitchen_CSPin;
 static SPI_PinMap_t Fridge_CSPin;
@@ -776,18 +782,33 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);
 
     // Configure LCD control pins
-    LCD_GPIOInit(SPI_RPA0, SPI_NO_PIN, SPI_RPA2);
+    LCD_GPIOInit(SPI_NO_PIN, SPI_RPA0, SPI_RPA2);
 
     // Initialize kitchen display in landscape mode
-    LCD_Init(LCD_KITCHEN);
+    LCD_Init(LCD_FRIDGE);
 
-    LCD_FillScreen(LCD_KITCHEN, 0x0000);
+    // Clear fridge display
+    LCD_FillScreen(LCD_FRIDGE, 0xc77e);
 
-    LCD_DrawText(LCD_KITCHEN, 20, 20, 460, 140, "WELCOME TO GOBBLE GOBBLE GADGET'S KITCHEN", 0xFFFF, 0x0000, 5, LCD_ALIGN_CENTER);
+    // Draw 6 ingredient squares (2 columns x 3 rows)
+    for (uint8_t row = 0; row < 3; row++) {
+        for (uint8_t col = 0; col < 2; col++) {
 
-    LCD_DrawText(LCD_KITCHEN, 20, 150, 280, 210, "THIS IS THE KITCHEN DISPLAY!", 0x07E0, 0x0000, 4, LCD_ALIGN_LEFT);
+            uint16_t xStart = GRID_START_X + col * (TILE_SIZE + TILE_GAP);
+            uint16_t yStart = GRID_START_Y + row * (TILE_SIZE + TILE_GAP);
 
-    LCD_DrawText(LCD_KITCHEN, 20, 220, 460, 310, "READY?\n PRESS START TO BEGIN", 0xFFE0, 0x0000, 4, LCD_ALIGN_RIGHT);
+            uint16_t xEnd = xStart + TILE_SIZE - 1;
+            uint16_t yEnd = yStart + TILE_SIZE - 1;
+
+            LCD_FillRectangle(LCD_FRIDGE,
+                            xStart, yStart,
+                            xEnd, yEnd,
+                            0xFFFF);  // White tiles
+        }
+    }
+
+    LCD_DrawString(LCD_FRIDGE, 110, 450, "SAMSUNG", 0x0000, 0xc77e, 3);
+
 
     while (1) {
     }
