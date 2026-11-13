@@ -6,8 +6,6 @@ static volatile uint32_t * const PortRegisters[NUM_BUTTONS] = { &PORTB, &PORTB, 
 static volatile uint32_t * const setTRISRegisters[NUM_BUTTONS] = { &TRISBSET, &TRISBSET, &TRISBSET, &TRISASET, &TRISASET, &TRISBSET };
 static volatile uint32_t * const clrANSELRegisters[NUM_BUTTONS] = { &ANSELBCLR, &ANSELBCLR, &ANSELBCLR, &ANSELACLR, &ANSELACLR, &ANSELBCLR };
 
-// for testing purposes
-static volatile uint32_t * const setPullUpRegisters[NUM_BUTTONS] = { &CNPUBSET, &CNPUBSET, &CNPUBSET, &CNPUASET, &CNPUASET, &CNPUBSET };
 
 
 static volatile uint32_t const bitMasks[NUM_BUTTONS] = {1<<10, 1<<2, 1<<3, 1<<2, 1<<3, 1<<4};
@@ -23,9 +21,6 @@ void InitButtons(void) {
         *setTRISRegisters[i] = bitMasks[i];  // set as input
         *clrANSELRegisters[i] = bitMasks[i]; // disable analog
 
-        if (!(EXT_PULLUP_BUTTONS & (1u << i))) {
-            *setPullUpRegisters[i] = bitMasks[i];
-        }
     }
     
 }

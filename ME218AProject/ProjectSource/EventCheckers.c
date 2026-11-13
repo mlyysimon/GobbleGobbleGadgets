@@ -42,6 +42,10 @@
 
 #include "Button_HAL.h"
 
+#include "ES_Timers.h"
+
+#define DEBOUNCE_MS 50 // Debounce time in milliseconds
+
 // This is the event checking function sample. It is not intended to be
 // included in the module. It is only here as a sample to guide you in writing
 // your own event checkers
@@ -137,11 +141,15 @@ bool Check4Keystroke(void)
 bool Check4Buttons(void)
 {
   static bool LastPressed[NUM_BUTTONS] = {false};
+  static uint16_t LastChangeTime[NUM_BUTTONS] = {0};
   bool ReturnVal = false;
+  uint16_t CurrentTime = ES_Timer_GetTime();
 
   for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
     bool CurrentPressed = ButtonIsPressed((Button_t)i);
-    if (CurrentPressed && !LastPressed[i]) {
+    
+    if (CurrentPressed && !LastPressed[i] && (uint16_t)(CurrentTime - LastChangeTime[i]) >= DEBOUNCE_MS) {
+      LastChangeTime[i] = CurrentTime;
       ES_Event_t ThisEvent;
       ThisEvent.EventType   = ES_BUTTON;
       ThisEvent.EventParam  = i; // Use the button index as the event parameter
