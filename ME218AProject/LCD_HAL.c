@@ -940,7 +940,7 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);
 
     // Configure LCD control pins
-    LCD_GPIOInit(SPI_RPB9, SPI_NO_PIN, SPI_RPB13);
+    LCD_GPIOInit(SPI_RPB9, SPI_RPB12, SPI_RPB13);
 
     LCD_Init(LCD_KITCHEN);
     KitchenDisplay_Init();

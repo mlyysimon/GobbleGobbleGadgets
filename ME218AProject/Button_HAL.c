@@ -18,6 +18,7 @@ void Button_Init(void) {
     TRISAbits.TRISA2 = 1;
 }
 
+// Check if button is pressed (when voltage is low)
 bool Button_IsPressed(Button_t WhichButton) {
     switch (WhichButton) {
         case BUTTON_ACTION:
