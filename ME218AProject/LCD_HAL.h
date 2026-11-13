@@ -24,6 +24,12 @@ typedef enum {
     LCD_ALIGN_RIGHT
 } LCD_Alignment_t;
 
+typedef struct {
+    uint16_t width;
+    uint16_t height;
+    const uint16_t *pixels;
+} LCD_Bitmap_t;
+
 /****************************************************************************
  Function
   LCD_GPIOInit
@@ -100,5 +106,14 @@ bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const ch
 ****************************************************************************/
 bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, const char *text, uint16_t textColor, 
     uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
+
+/****************************************************************************
+ Function
+  LCD_DrawBitmap
+
+ Description
+  Draw each pixel in a bitmap
+****************************************************************************/
+bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap);
 
 #endif	/* LCD_HAL_H */

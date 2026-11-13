@@ -51,6 +51,7 @@
 #include "PIC32_SPI_HAL.h"
 #include "LCD_HAL.h"
 #include "FontStuff.h"
+#include "BITMAP.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define SYS_FREQ 40000000UL // Running at 40 MHz
@@ -462,6 +463,45 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
     return returnVal;
 }
 
+/****************************************************************************
+ Function
+  LCD_DrawBitmap
+
+ Description
+  Draw each pixel in a bitmap
+****************************************************************************/
+bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap) {
+    bool returnVal = true;
+
+    if (false == isLCD_DisplayLegal(WhichDisplay) || bitmap == NULL) {
+        returnVal = false;
+    } else {
+        uint32_t xEnd = (uint32_t)x + bitmap->width - 1;
+        uint32_t yEnd = (uint32_t)y + bitmap->height - 1;
+
+        if (!LCD_SetAddressWindow(WhichDisplay, x, y, xEnd, yEnd)) {
+            returnVal = false;
+        } else {
+            LCD_BeginPixelWrite(WhichDisplay);
+
+            for (uint16_t row = 0; row < bitmap->height; row++) {
+                for (uint16_t col = 0; col < bitmap->width; col++) {
+                    uint32_t index = (uint32_t)row * bitmap->width + col;
+                    uint8_t pixelData[2] = {
+                        LCD_getHighByte(bitmap->pixels[index]),
+                        LCD_getLowByte(bitmap->pixels[index])
+                    };
+                    LCD_WritePixelChunk(pixelData, 2);
+                }
+            }
+
+            LCD_EndPixelWrite();
+        }
+    }
+
+    return returnVal;
+}
+
 /**************************** Private Helpers ******************************/
 
 /****************************************************************************
@@ -782,32 +822,15 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);
 
     // Configure LCD control pins
-    LCD_GPIOInit(SPI_NO_PIN, SPI_RPA0, SPI_RPA2);
+    LCD_GPIOInit(SPI_RPA0, SPI_NO_PIN, SPI_RPA2);
 
     // Initialize kitchen display in landscape mode
-    LCD_Init(LCD_FRIDGE);
+    LCD_Init(LCD_KITCHEN);
 
     // Clear fridge display
-    LCD_FillScreen(LCD_FRIDGE, 0xc77e);
+    LCD_FillScreen(LCD_KITCHEN, 0x0000);
 
-    // Draw 6 ingredient squares (2 columns x 3 rows)
-    for (uint8_t row = 0; row < 3; row++) {
-        for (uint8_t col = 0; col < 2; col++) {
-
-            uint16_t xStart = GRID_START_X + col * (TILE_SIZE + TILE_GAP);
-            uint16_t yStart = GRID_START_Y + row * (TILE_SIZE + TILE_GAP);
-
-            uint16_t xEnd = xStart + TILE_SIZE - 1;
-            uint16_t yEnd = yStart + TILE_SIZE - 1;
-
-            LCD_FillRectangle(LCD_FRIDGE,
-                            xStart, yStart,
-                            xEnd, yEnd,
-                            0xFFFF);  // White tiles
-        }
-    }
-
-    LCD_DrawString(LCD_FRIDGE, 110, 450, "SAMSUNG", 0x0000, 0xc77e, 3);
+    LCD_DrawBitmap(LCD_KITCHEN, 20, 20, Bitmap_Get(BITMAP_TEST));
 
 
     while (1) {
