@@ -27,7 +27,8 @@ typedef enum {
 typedef struct {
     uint16_t width;
     uint16_t height;
-    const uint16_t *pixels;
+    const uint16_t *runs;
+    uint16_t runCount;
 } LCD_Bitmap_t;
 
 /****************************************************************************
@@ -114,6 +115,16 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
  Description
   Draw each pixel in a bitmap
 ****************************************************************************/
-bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap);
+bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap, uint16_t backgroundColor);
+
+/****************************************************************************
+ Function
+  LCD_DrawOutlineRectangle
+
+ Description
+  Draw a rectangular outline of variable thickness and color
+****************************************************************************/
+bool LCD_DrawOutlineRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd,
+    uint16_t color, uint8_t thickness);
 
 #endif	/* LCD_HAL_H */

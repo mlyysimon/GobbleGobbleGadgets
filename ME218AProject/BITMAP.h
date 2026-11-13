@@ -12,7 +12,6 @@
 
 typedef enum {
     BITMAP_CHEF_GOBBLES,
-    BITMAP_TEST
 } Bitmap_ID_t;
 
 const LCD_Bitmap_t *Bitmap_Get(Bitmap_ID_t bitmapID);

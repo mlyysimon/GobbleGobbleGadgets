@@ -52,6 +52,8 @@
 #include "LCD_HAL.h"
 #include "FontStuff.h"
 #include "BITMAP.h"
+#include "Button_HAL.h"
+#include "Joystick_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define SYS_FREQ 40000000UL // Running at 40 MHz
@@ -66,6 +68,11 @@
 
 #define GRID_START_X 30
 #define GRID_START_Y 40
+
+#define KITCHEN_BG_COLOR 0xF52B
+#define LCD_TRANSPARENT_COLOR 0xF81F
+#define SPEECH_BG_COLOR 0xf652
+#define SPEECH_OUTLINE 0x48c1
 
 /*---------------------------- Module Variables ---------------------------*/
 static SPI_PinMap_t Kitchen_CSPin;
@@ -127,6 +134,9 @@ static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length);
 static void LCD_EndPixelWrite(void);
 static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t y, uint16_t areaWidth, const char * text, uint32_t length, 
                                 uint16_t textColor, uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
+static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
+static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
+                                uint8_t thickness);
 int main(void);
 
 /****************************************************************************
@@ -470,7 +480,7 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
  Description
   Draw each pixel in a bitmap
 ****************************************************************************/
-bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap) {
+bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LCD_Bitmap_t *bitmap, uint16_t backgroundColor) {
     bool returnVal = true;
 
     if (false == isLCD_DisplayLegal(WhichDisplay) || bitmap == NULL) {
@@ -484,13 +494,20 @@ bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LC
         } else {
             LCD_BeginPixelWrite(WhichDisplay);
 
-            for (uint16_t row = 0; row < bitmap->height; row++) {
-                for (uint16_t col = 0; col < bitmap->width; col++) {
-                    uint32_t index = (uint32_t)row * bitmap->width + col;
-                    uint8_t pixelData[2] = {
-                        LCD_getHighByte(bitmap->pixels[index]),
-                        LCD_getLowByte(bitmap->pixels[index])
-                    };
+            for (uint16_t run = 0; run < bitmap->runCount; run++) {
+                uint16_t count = bitmap->runs[2 * run];
+                uint16_t color = bitmap->runs[2 * run + 1];
+
+                if (color == LCD_TRANSPARENT_COLOR) {
+                    color = backgroundColor;
+                }
+
+                uint8_t pixelData[2] = {
+                    LCD_getHighByte(color),
+                    LCD_getLowByte(color)
+                };
+
+                for (uint16_t i = 0; i < count; i++) {
                     LCD_WritePixelChunk(pixelData, 2);
                 }
             }
@@ -500,6 +517,70 @@ bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LC
     }
 
     return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_DrawOutlineRectangle
+
+ Description
+  Draw a rectangular outline of variable thickness and color
+****************************************************************************/
+bool LCD_DrawOutlineRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd,
+    uint16_t color, uint8_t thickness) {
+    bool returnVal = true;
+
+    // draw top line
+    if (!LCD_FillRectangle(WhichDisplay, xStart, yStart, xEnd, yStart + thickness - 1, color)) {
+        returnVal = false;
+    }
+
+    // draw right line
+    if (!LCD_FillRectangle(WhichDisplay, xEnd - thickness + 1, yStart, xEnd, yEnd, color)) {
+        returnVal = false;
+    }
+
+    // draw bottom line
+    if (!LCD_FillRectangle(WhichDisplay, xStart, yEnd - thickness + 1, xEnd, yEnd, color)) {
+        returnVal = false;
+    }
+
+    // draw left line
+    if (!LCD_FillRectangle(WhichDisplay, xStart, yStart, xStart + thickness - 1, yEnd, color)) {
+        returnVal = false;
+    }
+
+    return returnVal;
+}
+
+void KitchenDisplay_Init() {
+    // Fill the entire screen
+    LCD_FillScreen(LCD_KITCHEN, KITCHEN_BG_COLOR);
+
+    // Draw the speech bubble
+    LCD_FillRectangle(LCD_KITCHEN, 25, 25, 455, 175, SPEECH_BG_COLOR);
+    LCD_DrawOutlineRectangle(LCD_KITCHEN, 20, 20, 460, 180, SPEECH_OUTLINE, 5);
+    Kitchen_DrawBubbleTail(100, 175, 40, 30, SPEECH_BG_COLOR, SPEECH_OUTLINE, 5);
+    LCD_DrawText(LCD_KITCHEN, 40, 40, 440, 160, "Hello there, young chef. My name is Chef Gobbles, welcome to my kitchen!", 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
+
+    // Draw the turkey
+    LCD_DrawBitmap(LCD_KITCHEN, 30, 210, Bitmap_Get(BITMAP_CHEF_GOBBLES), KITCHEN_BG_COLOR);
+
+    // Create nameplate
+    LCD_FillRectangle(LCD_KITCHEN, 120, 240, 250, 280, SPEECH_OUTLINE);
+    LCD_DrawText(LCD_KITCHEN, 125, 250, 245, 275, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 2, LCD_ALIGN_CENTER);
+
+    // Phase Tracker
+    LCD_DrawText(LCD_KITCHEN, 300, 250, 455, 275, "Phase 1/7", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_RIGHT);
+}
+
+void KitchenDisplay_ShowMessage(const char *message) {
+
+    // clear out speech bubble
+    LCD_FillRectangle(LCD_KITCHEN, 25, 25, 455, 175, SPEECH_BG_COLOR);
+    
+    // Display text
+    LCD_DrawText(LCD_KITCHEN, 40, 40, 440, 160, message, 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
 }
 
 /**************************** Private Helpers ******************************/
@@ -807,6 +888,43 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
     return returnVal;
 }
 
+/****************************************************************************
+ Function
+  Kitchen_DrawBubbleTail
+
+ Description
+  Helper to draw the tail of the speech bubble
+****************************************************************************/
+static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color) {
+    bool returnVal = true;
+
+    for (uint16_t row = 0; row < tailHeight; row++) {
+        uint16_t rowWidth = tailWidth - ((uint32_t)row * tailWidth / tailHeight);
+
+        if (!LCD_FillRectangle(LCD_KITCHEN, x, y + row, x + rowWidth - 1, y + row, color)) {
+            returnVal = false;
+        }
+    }
+
+    return returnVal;
+}
+
+/****************************************************************************
+ Function
+  Kitchen_DrawBubbleTail
+
+ Description
+  Actually draw the tail of the speech bubble
+****************************************************************************/
+static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, uint8_t thickness) {
+    bool returnVal = true;
+
+    Kitchen_DrawBubbleTailHelper(x - thickness + 1, y, tailWidth + thickness * 2, tailHeight + thickness * 2, borderColor);
+    Kitchen_DrawBubbleTailHelper(x, y, tailWidth, tailHeight, fillColor);
+
+    return returnVal;
+}
+
 // Test Harness
 int main(void) {
     // Configure SPI1 for the LCD
@@ -814,7 +932,7 @@ int main(void) {
     SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);
     SPISetup_SetBitTime(SPI_SPI1, 100); // 10 MHz
     SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);
-    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPA1);
+    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPB8);
     SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);
     SPISetup_SetActiveEdge(SPI_SPI1, SPI_FIRST_EDGE);
     SPISetup_SetXferWidth(SPI_SPI1, SPI_8BIT);
@@ -822,20 +940,71 @@ int main(void) {
     SPISetup_EnableSPI(SPI_SPI1);
 
     // Configure LCD control pins
-    LCD_GPIOInit(SPI_RPA0, SPI_NO_PIN, SPI_RPA2);
+    LCD_GPIOInit(SPI_RPB9, SPI_NO_PIN, SPI_RPB13);
 
-    // Initialize kitchen display in landscape mode
     LCD_Init(LCD_KITCHEN);
+    KitchenDisplay_Init();
 
-    // Clear fridge display
-    LCD_FillScreen(LCD_KITCHEN, 0x0000);
-
-    LCD_DrawBitmap(LCD_KITCHEN, 20, 20, Bitmap_Get(BITMAP_TEST));
-
+    Button_Init();
+    Joystick_ADCInit();
 
     while (1) {
+        if (Button_IsPressed(BUTTON_ACTION)) {
+            KitchenDisplay_ShowMessage("Starting Demo!");
+            LCD_DelayMs(1000);
+
+            // Remember the previous input state
+            int previousState = -1;
+
+            while (1) {
+                uint16_t x = Joystick_ReadX();
+                uint16_t y = Joystick_ReadY();
+
+                int currentState = 0;
+
+                if (Button_IsPressed(BUTTON_ACTION)) {
+                    currentState = 1;
+                } else if (x < 300) {
+                    currentState = 2;
+                } else if (x > 600) {
+                    currentState = 3;
+                } else if (y < 300) {
+                    currentState = 4;
+                } else if (y > 600) {
+                    currentState = 5;
+                }
+
+                // Only update the display when something changes
+                if (currentState != previousState) {
+                    switch (currentState) {
+                        case 0:
+                            KitchenDisplay_ShowMessage("Waiting for input...");
+                            break;
+
+                        case 1:
+                            KitchenDisplay_ShowMessage("Button was pressed!");
+                            break;
+
+                        case 2:
+                            KitchenDisplay_ShowMessage("Joystick left!");
+                            break;
+
+                        case 3:
+                            KitchenDisplay_ShowMessage("Joystick right!");
+                            break;
+
+                        case 4:
+                            KitchenDisplay_ShowMessage("Joystick up!");
+                            break;
+
+                        case 5:
+                            KitchenDisplay_ShowMessage("Joystick down!");
+                            break;
+                    }
+
+                    previousState = currentState;
+                }
+            }
+        }
     }
-
-    return 0;
-
 }
