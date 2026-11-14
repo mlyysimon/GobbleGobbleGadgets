@@ -137,7 +137,6 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
 static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
 static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
                                 uint8_t thickness);
-int main(void);
 
 /****************************************************************************
  Function
@@ -923,88 +922,4 @@ static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, u
     Kitchen_DrawBubbleTailHelper(x, y, tailWidth, tailHeight, fillColor);
 
     return returnVal;
-}
-
-// Test Harness
-int main(void) {
-    // Configure SPI1 for the LCD
-    SPISetup_BasicConfig(SPI_SPI1);
-    SPISetup_SetLeader(SPI_SPI1, SPI_SMP_MID);
-    SPISetup_SetBitTime(SPI_SPI1, 100); // 10 MHz
-    SPISetup_MapSSOutput(SPI_SPI1, SPI_NO_PIN);
-    SPISetup_MapSDOutput(SPI_SPI1, SPI_RPB8);
-    SPISetup_SetClockIdleState(SPI_SPI1, SPI_CLK_LO);
-    SPISetup_SetActiveEdge(SPI_SPI1, SPI_FIRST_EDGE);
-    SPISetup_SetXferWidth(SPI_SPI1, SPI_8BIT);
-    SPISetEnhancedBuffer(SPI_SPI1, true);
-    SPISetup_EnableSPI(SPI_SPI1);
-
-    // Configure LCD control pins
-    LCD_GPIOInit(SPI_RPB9, SPI_NO_PIN, SPI_RPB13);
-
-    LCD_Init(LCD_KITCHEN);
-    KitchenDisplay_Init();
-
-    Button_Init();
-    Joystick_ADCInit();
-
-    while (1) {
-        if (Button_IsPressed(BUTTON_ACTION)) {
-            KitchenDisplay_ShowMessage("Starting Demo!");
-            LCD_DelayMs(1000);
-
-            // Remember the previous input state
-            int previousState = -1;
-
-            while (1) {
-                uint16_t x = Joystick_ReadX();
-                uint16_t y = Joystick_ReadY();
-
-                int currentState = 0;
-
-                if (Button_IsPressed(BUTTON_ACTION)) {
-                    currentState = 1;
-                } else if (x < 300) {
-                    currentState = 2;
-                } else if (x > 600) {
-                    currentState = 3;
-                } else if (y < 300) {
-                    currentState = 4;
-                } else if (y > 600) {
-                    currentState = 5;
-                }
-
-                // Only update the display when something changes
-                if (currentState != previousState) {
-                    switch (currentState) {
-                        case 0:
-                            KitchenDisplay_ShowMessage("Waiting for input...");
-                            break;
-
-                        case 1:
-                            KitchenDisplay_ShowMessage("Button was pressed!");
-                            break;
-
-                        case 2:
-                            KitchenDisplay_ShowMessage("Joystick left!");
-                            break;
-
-                        case 3:
-                            KitchenDisplay_ShowMessage("Joystick right!");
-                            break;
-
-                        case 4:
-                            KitchenDisplay_ShowMessage("Joystick up!");
-                            break;
-
-                        case 5:
-                            KitchenDisplay_ShowMessage("Joystick down!");
-                            break;
-                    }
-
-                    previousState = currentState;
-                }
-            }
-        }
-    }
 }
