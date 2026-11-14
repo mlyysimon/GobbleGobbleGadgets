@@ -17,25 +17,21 @@
 #include "PIC32_SPI_HAL.h"
 #include "LCD_HAL.h"
 #include "FontStuff.h"
-#include "BITMAP.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define SYS_FREQ 40000000UL // Running at 40 MHz
 #define ms_SCALE (SYS_FREQ / 2000UL) // Core Timer counts per millisecond
-#define RESET_DELAY 100
-#define SLPOUT_DELAY 100
+#define RESET_DELAY 150
+#define SLPOUT_DELAY 150
 #define LONG 480
 #define SHORT 320
-
-#define KITCHEN_BG_COLOR 0xF52B
 #define LCD_TRANSPARENT_COLOR 0xF81F
-#define SPEECH_BG_COLOR 0xf652
-#define SPEECH_OUTLINE 0x48c1
 
 /*---------------------------- Module Variables ---------------------------*/
 static SPI_PinMap_t Kitchen_CSPin;
 static SPI_PinMap_t Fridge_CSPin;
 static SPI_PinMap_t DCPin;
+static LCD_Display_t lastActive = -1;
 
 // these are the TRISxCLR registers indexed by the SPI_PinMap_t value
 static volatile uint32_t * const clrTRISRegisters[] = { &TRISACLR, &TRISACLR,
@@ -92,9 +88,6 @@ static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length);
 static void LCD_EndPixelWrite(void);
 static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t y, uint16_t areaWidth, const char * text, uint32_t length, 
                                 uint16_t textColor, uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
-static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
-static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
-                                uint8_t thickness);
 
 /****************************************************************************
  Function
@@ -122,6 +115,12 @@ void LCD_GPIOInit(SPI_PinMap_t Which_KCSPin, SPI_PinMap_t Which_FCSPin, SPI_PinM
     *clrTRISRegisters[DCPin] = mapPinMap2BitPosn[DCPin];  // Set DC pin as output
 }
 
+void LCD_SoftwareReset(void) {
+    LCD_SendCommandWithData(LCD_KITCHEN, 0x01, NULL, 0);
+    LCD_SendCommandWithData(LCD_FRIDGE, 0x01, NULL, 0);
+    LCD_DelayMs(RESET_DELAY);
+}
+
 /****************************************************************************
  Function
   LCD_Init
@@ -138,10 +137,6 @@ bool LCD_Init(LCD_Display_t WhichDisplay) {
     if (false == isLCD_DisplayLegal(WhichDisplay)) {
         returnVal = false;
     } else {
-        // Software reset
-        LCD_SendCommandWithData(WhichDisplay, 0x01, NULL, 0);
-        LCD_DelayMs(RESET_DELAY);
-
         // Exit sleep mode
         LCD_SendCommandWithData(WhichDisplay, 0x11, NULL, 0);
         LCD_DelayMs(SLPOUT_DELAY);
@@ -510,34 +505,15 @@ bool LCD_DrawOutlineRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint1
     return returnVal;
 }
 
-void KitchenDisplay_Init() {
-    // Fill the entire screen
-    LCD_FillScreen(LCD_KITCHEN, KITCHEN_BG_COLOR);
+/****************************************************************************
+ Function
+  LCD_Blackout
 
-    // Draw the speech bubble
-    LCD_FillRectangle(LCD_KITCHEN, 25, 25, 455, 175, SPEECH_BG_COLOR);
-    LCD_DrawOutlineRectangle(LCD_KITCHEN, 20, 20, 460, 180, SPEECH_OUTLINE, 5);
-    Kitchen_DrawBubbleTail(100, 175, 40, 30, SPEECH_BG_COLOR, SPEECH_OUTLINE, 5);
-    LCD_DrawText(LCD_KITCHEN, 40, 40, 440, 160, "Hello there, young chef. My name is Chef Gobbles, welcome to my kitchen!", 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
-
-    // Draw the turkey
-    LCD_DrawBitmap(LCD_KITCHEN, 30, 210, Bitmap_Get(BITMAP_CHEF_GOBBLES), KITCHEN_BG_COLOR);
-
-    // Create nameplate
-    LCD_FillRectangle(LCD_KITCHEN, 120, 240, 250, 280, SPEECH_OUTLINE);
-    LCD_DrawText(LCD_KITCHEN, 125, 250, 245, 275, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 2, LCD_ALIGN_CENTER);
-
-    // Phase Tracker
-    LCD_DrawText(LCD_KITCHEN, 300, 250, 455, 275, "Phase 1/7", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_RIGHT);
-}
-
-void KitchenDisplay_ShowMessage(const char *message) {
-
-    // clear out speech bubble
-    LCD_FillRectangle(LCD_KITCHEN, 25, 25, 455, 175, SPEECH_BG_COLOR);
-    
-    // Display text
-    LCD_DrawText(LCD_KITCHEN, 40, 40, 440, 160, message, 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
+ Description
+  Blackens display (fake display off)
+****************************************************************************/
+void LCD_Blackout(LCD_Display_t WhichDisplay) {
+    LCD_FillScreen(WhichDisplay, 0x0000);
 }
 
 /**************************** Private Helpers ******************************/
@@ -569,13 +545,21 @@ static bool LCD_SelectDisplay(LCD_Display_t WhichDisplay) {
     if (false == isLCD_DisplayLegal(WhichDisplay)) {
         returnVal = false;
     } else {
+        // Deselect both displays
+        LCD_DeselectDisplays();
+
+        // Delay only when changing displays
+        if (lastActive != WhichDisplay) {
+            LCD_DelayMs(5);
+        }
+
         if (LCD_KITCHEN == WhichDisplay) {
-            *setLATRegisters[Fridge_CSPin] = mapPinMap2BitPosn[Fridge_CSPin]; // de-assert Fridge CS
             *clrLATRegisters[Kitchen_CSPin] = mapPinMap2BitPosn[Kitchen_CSPin]; // assert Kitchen CS
         } else {
-            *setLATRegisters[Kitchen_CSPin] = mapPinMap2BitPosn[Kitchen_CSPin]; // de-assert Kitchen CS
             *clrLATRegisters[Fridge_CSPin] = mapPinMap2BitPosn[Fridge_CSPin]; // assert Fridge CS
         }
+
+        lastActive = WhichDisplay;
     }
 
     return returnVal;
@@ -815,12 +799,13 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
     if (false == isLCD_DisplayLegal(WhichDisplay) || text == NULL || scale == 0) {
         returnVal = false;
     } else {
+
         //Calculate lineWidth = character count * 4 (width of each character) * scale
         uint32_t lineWidth = length * 4 * scale;
         uint32_t currentX;
 
         if (lineWidth <= areaWidth) {
-            // Set starting position based onf alignment
+            // Set starting position based on  alignment
             if (LCD_ALIGN_LEFT == alignment) {
                 currentX = xStart;
             } else if (LCD_ALIGN_CENTER == alignment) {
@@ -841,43 +826,6 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
             returnVal = false;
         }
     }
-
-    return returnVal;
-}
-
-/****************************************************************************
- Function
-  Kitchen_DrawBubbleTail
-
- Description
-  Helper to draw the tail of the speech bubble
-****************************************************************************/
-static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color) {
-    bool returnVal = true;
-
-    for (uint16_t row = 0; row < tailHeight; row++) {
-        uint16_t rowWidth = tailWidth - ((uint32_t)row * tailWidth / tailHeight);
-
-        if (!LCD_FillRectangle(LCD_KITCHEN, x, y + row, x + rowWidth - 1, y + row, color)) {
-            returnVal = false;
-        }
-    }
-
-    return returnVal;
-}
-
-/****************************************************************************
- Function
-  Kitchen_DrawBubbleTail
-
- Description
-  Actually draw the tail of the speech bubble
-****************************************************************************/
-static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, uint8_t thickness) {
-    bool returnVal = true;
-
-    Kitchen_DrawBubbleTailHelper(x - thickness + 1, y, tailWidth + thickness * 2, tailHeight + thickness * 2, borderColor);
-    Kitchen_DrawBubbleTailHelper(x, y, tailWidth, tailHeight, fillColor);
 
     return returnVal;
 }

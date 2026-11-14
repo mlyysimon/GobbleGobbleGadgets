@@ -43,6 +43,15 @@ void LCD_GPIOInit(SPI_PinMap_t Which_KCSPin, SPI_PinMap_t Which_FCSPin, SPI_PinM
 
 /****************************************************************************
  Function
+  LCD_SoftwareReset
+
+ Description
+  Resets software for LCD
+****************************************************************************/
+void LCD_SoftwareReset(void);
+
+/****************************************************************************
+ Function
   LCD_Init
 
  Description
@@ -126,5 +135,14 @@ bool LCD_DrawBitmap(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const LC
 ****************************************************************************/
 bool LCD_DrawOutlineRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd,
     uint16_t color, uint8_t thickness);
+
+/****************************************************************************
+ Function
+  LCD_Blackout
+
+ Description
+  Blackens display (fake display off)
+****************************************************************************/
+void LCD_Blackout(LCD_Display_t WhichDisplay);
 
 #endif	/* LCD_HAL_H */
