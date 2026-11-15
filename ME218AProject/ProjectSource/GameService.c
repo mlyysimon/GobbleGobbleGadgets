@@ -32,6 +32,7 @@
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
 static uint8_t MyPriority;
+static GameState_t CurrentState;
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -52,6 +53,7 @@ bool InitGameService(uint8_t Priority) {
   ES_Event_t ThisEvent;
 
   MyPriority = Priority;
+  CurrentState = GAME_INIT;
 
   clrScrn();
   DB_printf( "Game Initialization!\r\n");
@@ -94,31 +96,99 @@ bool PostGameService(ES_Event_t ThisEvent) {
 ES_Event_t RunGameService(ES_Event_t ThisEvent) {
   ES_Event_t ReturnEvent;
   ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
-  static char DeferredChar = '1';
 
-  switch (ThisEvent.EventType) {
-    case ES_INIT: {
-      DB_printf("\rES_INIT received in Service %d\r\n", MyPriority);
-      KitchenDisplay_ShowMessage("HELLO WORLD");
-    } break;
+  switch (CurrentState) {
+    case GAME_INIT: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 1\r\n");
+                CurrentState++;
+            }
 
-    case ES_NEW_KEY: {
-      DB_printf("ES_NEW_KEY received with -> %c <- in Service 0\r\n", (char)ThisEvent.EventParam);
-
-      switch (ThisEvent.EventParam) {
-        case 'a': {
-            KitchenDisplay_Init();
-        } break;
-
-        case 'b': {
-            KitchenDisplay_ShowMessage("Fridge Opening!");
-        } break;
-
-        default: {}
+            default: {}
             break;
-      }
+        }
+
     } break;
-    
+
+    case GAME_START: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 2\r\n");
+                CurrentState++;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
+    case GAME_FRIDGE: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 3\r\n");
+                CurrentState++;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
+    case GAME_MIXER: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 4\r\n");
+                CurrentState++;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
+    case GAME_OVEN: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 5\r\n");
+                CurrentState++;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
+    case GAME_RESULTS: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 6\r\n");
+                CurrentState++;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
+    case GAME_RESET: {
+        switch (ThisEvent.EventType) {
+            case ES_NEW_KEY: {
+                DB_printf("\rTesting 7\r\n");
+                CurrentState = GAME_INIT;
+            }
+
+            default: {}
+            break;
+        }
+
+    } break;
+
     default: {}
         break;
   }
