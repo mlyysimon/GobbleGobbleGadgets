@@ -15,15 +15,15 @@
 #include <stdint.h>    // uint8_t, uint16_t, etc.
 #include "LCD_HAL.h"
 #include "BITMAP.h"
+#include "KitchenDisplay.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define KITCHEN_BG_COLOR 0xF52B
-#define LCD_TRANSPARENT_COLOR 0xF81F
 #define SPEECH_BG_COLOR 0xf652
 #define SPEECH_OUTLINE 0x48c1
 
-static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
-static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
+static void Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
+static void Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
                                 uint8_t thickness);
 
 void KitchenDisplay_Init(void) {
@@ -65,18 +65,12 @@ void KitchenDisplay_ShowMessage(const char *message) {
  Description
   Helper to draw the tail of the speech bubble
 ****************************************************************************/
-static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color) {
-    bool returnVal = true;
-
+static void Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color) {
     for (uint16_t row = 0; row < tailHeight; row++) {
         uint16_t rowWidth = tailWidth - ((uint32_t)row * tailWidth / tailHeight);
 
-        if (!LCD_FillRectangle(LCD_KITCHEN, x, y + row, x + rowWidth - 1, y + row, color)) {
-            returnVal = false;
-        }
+        LCD_FillRectangle(LCD_KITCHEN, x, y + row, x + rowWidth - 1, y + row, color);
     }
-
-    return returnVal;
 }
 
 /****************************************************************************
@@ -86,11 +80,7 @@ static bool Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWi
  Description
   Actually draw the tail of the speech bubble
 ****************************************************************************/
-static bool Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, uint8_t thickness) {
-    bool returnVal = true;
-
+static void Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, uint8_t thickness) {
     Kitchen_DrawBubbleTailHelper(x - thickness + 1, y, tailWidth + thickness * 2, tailHeight + thickness * 2, borderColor);
     Kitchen_DrawBubbleTailHelper(x, y, tailWidth, tailHeight, fillColor);
-
-    return returnVal;
 }

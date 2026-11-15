@@ -1,7 +1,8 @@
 #ifndef PIC32_SPI_HAL
 #define PIC32_SPI_HAL
 
-#include <stdbool.h> 
+#include <stdbool.h>
+#include <stdint.h>  
 
 typedef enum { 
     SPI_SPI1 = 0, 
@@ -149,31 +150,6 @@ bool SPISetup_SetBitTime(SPI_Module_t WhichModule,
 
 /****************************************************************************
  Function
-    SPISetup_MapSSInput
-
- Parameters
-   SPI_Module_t: Which SPI module to be configured
-   SPI_PinMap_t: WhichPin will be mapped to the SS as an input
-   
- Returns
-   bool: true if the module represents a legal module and the pin specified
-   can be mapped to the SS as an input; otherwise, false
-
- Description
-   Sets the designated pin to be the SS input if the selected SPI Module
-   is configured in Follower mode. 
-   Legal port pins for the SS1 input are:
-   SPI_RPA0, SPI_RPB3, SPI_RPB4, SPI_RPB7,SPI_RPB15.
-   Legal port pins for the SS2 input are:
-   SPI_RPA3, SPI_RPB0, SPI_RPB9, SPI_RPB10,SPI_RPB14.
-   
-Example
-   SPISetup_MapSSInput(SPI_SPI1, SPI_RPA0);
-****************************************************************************/
-bool SPISetup_MapSSInput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin);
-
-/****************************************************************************
- Function
     SPISetup_MapSSOutput
 
  Parameters
@@ -198,30 +174,6 @@ Example
    SPISetup_MapSSOutput(SPI_SPI1, SPI_RPA0);
 ****************************************************************************/
 bool SPISetup_MapSSOutput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin);
-
-/****************************************************************************
- Function
-    SPISetup_MapSDInput
-
- Parameters
-   SPI_Module_t: Which SPI module to be configured
-   SPI_PinMap_t: WhichPin will be mapped to the Serial Data input
-   
- Returns
-   bool: true if the module represents a legal module and the pin specified
-   can be mapped to the Serial Data input; otherwise, false
-
- Description
-   Sets the designated pin to be the SD input.
-   Legal port pins for the SDI1 input are:
-   SPI_NO_PIN, SPI_RPA1, SPI_RPB1, SPI_RPB5, SPI_RPB8,SPI_RPB11.   
-   Legal port pins for the SDI2 input are:
-   SPI_NO_PIN, SPI_RPA2, SPI_RPA4, SPI_RPB2, SPI_RPB6,SPI_RPB13.   
-
-Example
-   SPISetup_MapSDInput(SPI_SPI1, SPI_RPA0);
-****************************************************************************/
-bool SPISetup_MapSDInput(SPI_Module_t WhichModule, SPI_PinMap_t WhichPin);
 
 /****************************************************************************
  Function
@@ -388,49 +340,6 @@ void SPIOperate_SPI1_Send8(uint8_t TheData);
 
 /****************************************************************************
  Function
-    SPIOperate_SPI1_Send16
-
- Parameters
-   uint16_t:     The Data to be written
-
- Returns
-  Nothing
-
- Description
-   Writes the 16-bit data to the SPI1 Module data register
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   SPIOperate_SPI1_Send16(0);
-****************************************************************************/
-void SPIOperate_SPI1_Send16( uint16_t TheData);
-
-/****************************************************************************
- Function
-    SPIOperate_SPI1_Send32
-
- Parameters
-   uint32_t:     The Data to be written
-
- Returns
-   bool: true if the module represents a legal module configured for 32-bit
-   transfers; otherwise, false
-
- Description
-   Writes the 32-bit data to the selected SPI Module data register
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   SPIOperate_SPI1_Send32(0);
-****************************************************************************/
-void SPIOperate_SPI1_Send32(uint32_t TheData);
-
-/****************************************************************************
- Function
     SPIOperate_SPI1_Send8Wait
 
  Parameters
@@ -453,133 +362,5 @@ Example
    SPIOperate_SPI1_Send8Wait(0);
 ****************************************************************************/
 void SPIOperate_SPI1_Send8Wait(uint8_t TheData);
-
-/****************************************************************************
-  Function
-    SPIOperate_SPI1_Send16Wait
-
-  Parameters
-    uint16_t:     The Data to be written
-
-  Returns
-    Nothing
-
-  Description
-    Writes the 16-bit data to the SPI1 Module data register and waits
-    for the SS1 line to rise. NOTE: this is blocking code and should only be 
-    used when the bit-time on the SPI is sufficiently fast so as need to wait
-    less than 200 micro-seconds to complete.
-    Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   SPIOperate_SPI1_Send16(0);
-****************************************************************************/
-void SPIOperate_SPI1_Send16Wait( uint16_t TheData);
-
-/****************************************************************************
- Function
-    SPIOperate_SPI1_Send32Wait
-
- Parameters
-   SPI_Module_t: Which SPI module to be disabled
-   uint32_t:     The Data to be written
-
- Returns
-   bool: true if the module represents a legal module configured for 32-bit
-   transfers; otherwise, false
-
- Description
-   Writes the 32-bit data to the selected SPI Module data register and waits
-   for the SS line to rise. NOTE: this is blocking code and should only be 
-   used when the bit-time on the SPI is sufficiently fast so as need to wait
-   less than 200 micro-seconds to complete.
-  Does not check if there is room in the buffer.
-  Note: separate functions provided for SPI1 & SPI2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   SPIOperate_SPI1_Send32Wait(0);
-****************************************************************************/
-void SPIOperate_SPI1_Send32Wait(uint32_t TheData);
-
-/****************************************************************************
- Function
-    SPIOperate_ReadData
-
- Parameters
-   SPI_Module_t: Which SPI module to be read
-
- Returns
-   uint32_t: the data read from the specified SPI data register
-
- Description
-   Reads the data register for the selected SPI Module. Note: If the selected
-   module is in 8-bit or 16-bit mode, then you should cast the result of this
-   function to a uint8_t or uint16_t before assignment to a result variable.   
-   
-Example
-   NewData32 = SPIOperate_Read(SPI_SPI1);
-   NewData16 = (uint16_t)SPIOperate_Read(SPI_SPI1);
-   NewData8 = (uint8_t)SPIOperate_Read(SPI_SPI1);
-****************************************************************************/
-uint32_t SPIOperate_ReadData(SPI_Module_t WhichModule);
-
-/****************************************************************************
- Function
-    SPIOperate_HasSS1_Risen
-
- Parameters
- None
-
- Returns
-   bool: true if a rising edge has been observed on SS1; otherwise, false
-
- Description
-   Tests if the SS1 line has risen since the last time this
-   function was called.
-   Note: This is an event checking function, not a state test. If the SS line 
-   is found to have risen, then the hardware will be reset until the next time
-   that data is written to the SPI module. After a call to this function 
-   returns true, subsequent calls will return false until new data is written
-   and another rising edge on the SS line is detected.
-  Note: separate functions provided for SS1 & SS2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   if(true == SPIOperate_HasSS1_Risen())
-       ;
-****************************************************************************/
-bool SPIOperate_HasSS1_Risen(void);
-
-
-/****************************************************************************
- Function
-    SPIOperate_HasSS2_Risen
-
- Parameters
- None
-
- Returns
-   bool: true if a rising edge has been observed on SS2; otherwise, false
-
- Description
-   Tests if the SS2 line has gone low then back high since the last time this
-   function was called.
-   Note: This is an event checking function, not a state test. If the SS line 
-   is found to have risen, then the hardware will be reset until the next time
-   that data is written to the SPI module. After a call to this function 
-   returns true, subsequent calls will return false until new data is written
-   and another rising edge on the SS line is detected.
-  Note: separate functions provided for SS1 & SS2 in order to speed operation
-  and allow the SPI to be run at higher bit rates
-   
-Example
-   if(true == SPIOperate_HasSS1_Risen())
-       ;
-****************************************************************************/
-bool SPIOperate_HasSS2_Risen(void);
-
 
 #endif //PIC32_SPI_HAL defined

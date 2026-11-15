@@ -18,7 +18,6 @@
 #include "../Joystick_HAL.h"
 #include "../Button_HAL.h"
 #include "../LCD_HAL.h"
-#include "../KitchenDisplay.h"
 
 void main(void)
 {
@@ -42,19 +41,11 @@ void main(void)
   LCD_GPIOInit(SPI_RPB9, SPI_RPB12, SPI_RPB13);
   LCD_SoftwareReset();
 
-  // Initialize kitchen and draw green
+  // Initialize both displays
   LCD_Init(LCD_KITCHEN);
-  LCD_FillScreen(LCD_KITCHEN, 0x07E0);
-
-  // Initialize fridge WITHOUT software reset
+  LCD_FillScreen(LCD_KITCHEN, 0x0000);
   LCD_Init(LCD_FRIDGE);
-  LCD_FillScreen(LCD_FRIDGE, 0x001F);
-
-  KitchenDisplay_Init();
-  
-  LCD_FillScreen(LCD_FRIDGE, 0xFF00);
-
-  LCD_Blackout(LCD_FRIDGE);
+  LCD_FillScreen(LCD_FRIDGE, 0x0000);
 
   // Joystick Initialization
   Joystick_ADCInit();

@@ -41,11 +41,11 @@
 // services are added in numeric sequence (1,2,3,...) with increasing
 // priorities
 // the header file with the public function prototypes
-#define SERV_0_HEADER "TestHarnessService0.h"
+#define SERV_0_HEADER "GameService.h"
 // the name of the Init function
-#define SERV_0_INIT InitTestHarnessService0
+#define SERV_0_INIT InitGameService
 // the name of the run function
-#define SERV_0_RUN RunTestHarnessService0
+#define SERV_0_RUN RunGameService
 // How big should this services Queue be?
 #define SERV_0_QUEUE_SIZE 5
 
@@ -259,12 +259,7 @@ typedef enum
   ES_TIMEOUT,               /* signals that the timer has expired */
   ES_SHORT_TIMEOUT,         /* signals that a short timer has expired */
   /* User-defined events start here */
-  ES_NEW_KEY,               /* signals a new key received from terminal */
-  ES_LOCK,
-  ES_UNLOCK,
-  ES_ENTRY,                 /* used as example in HSMTemplate, adding here for successful CMake */
-  ES_ENTRY_HISTORY,         /* example in HSMTemplate */
-  ES_EXIT                   /* example in HSMTemplate */
+  ES_NEW_KEY               /* signals a new key received from terminal */
 }ES_EventType_t;
 
 /****************************************************************************/
@@ -323,7 +318,7 @@ typedef enum
 #define TIMER12_RESP_FUNC TIMER_UNUSED
 #define TIMER13_RESP_FUNC TIMER_UNUSED
 #define TIMER14_RESP_FUNC TIMER_UNUSED
-#define TIMER15_RESP_FUNC PostTestHarnessService0
+#define TIMER15_RESP_FUNC TIMER_UNUSED
 
 /****************************************************************************/
 // Give the timer numbers symbolc names to make it easier to move them

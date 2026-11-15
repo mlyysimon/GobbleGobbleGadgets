@@ -27,17 +27,17 @@ void Joystick_ADCInit(void) {
     TRISAbits.TRISA1 = 1;
 
     // Configure ADC
-    AD1CON1 = 0;
-    AD1CON2 = 0;
-    AD1CON3 = 0x0002;
-    AD1CHS = 0;
-    AD1CSSL = 0;
+    AD1CON1 = 0; // ADC Module is off
+    AD1CON2 = 0; // disables channel scanning
+    AD1CON3 = 0x0002; // sets ADC conversion clock divider
+    AD1CHS = 0; // Sets ADC channel-selection to default (Channel 0)
+    AD1CSSL = 0; // Disable channel scan selection
 
-    // Automatically convert when sampling ends
-    AD1CON1bits.SSRC = 0b111;
+    // Manually kick of conversion when setting SAMP to 0
+    AD1CON1bits.SSRC = 0b000;
 
     // Enable ADC
-    AD1CON1bits.ON = 1;
+    AD1CON1bits.ON = 1; // ADC module is on
 }
 
 uint16_t Joystick_ReadX(void) {
@@ -57,8 +57,7 @@ static uint16_t Joystick_ReadADC(uint8_t channel) {
 
     // Allow acquisition time
     uint32_t startTime = _CP0_GET_COUNT();
-    while ((_CP0_GET_COUNT() - startTime) <
-           CORE_TIMER_COUNTS_PER_MS);
+    while ((_CP0_GET_COUNT() - startTime) < CORE_TIMER_COUNTS_PER_MS);
 
     // Stop sampling and begin conversion
     AD1CON1bits.SAMP = 0;
