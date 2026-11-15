@@ -2,16 +2,15 @@
 #include "Button_HAL.h"
 
 
-static volatile uint32_t * const PortRegisters[NUM_BUTTONS] = { &PORTB, &PORTB, &PORTB, &PORTA, &PORTA, &PORTB };
-static volatile uint32_t * const setTRISRegisters[NUM_BUTTONS] = { &TRISBSET, &TRISBSET, &TRISBSET, &TRISASET, &TRISASET, &TRISBSET };
-static volatile uint32_t * const clrANSELRegisters[NUM_BUTTONS] = { &ANSELBCLR, &ANSELBCLR, &ANSELBCLR, &ANSELACLR, &ANSELACLR, &ANSELBCLR };
+static volatile uint32_t * const PortRegisters[NUM_BUTTONS] = { &PORTB, &PORTB, &PORTA, &PORTA };
+static volatile uint32_t * const setTRISRegisters[NUM_BUTTONS] = { &TRISBSET, &TRISBSET, &TRISASET, &TRISASET };
+static volatile uint32_t * const clrANSELRegisters[NUM_BUTTONS] = { &ANSELBCLR, &ANSELBCLR, &ANSELACLR, &ANSELACLR };
 
 
 
-static volatile uint32_t const bitMasks[NUM_BUTTONS] = {1<<10, 1<<2, 1<<3, 1<<2, 1<<3, 1<<4};
+static volatile uint32_t const bitMasks[NUM_BUTTONS] = {1<<10, 1<<2, 1<<2, 1<<3};
 
 
-#define EXT_PULLUP_BUTTONS  ((1u << BTN_GAME_START))
 
 
 // initialize the button pins as inputs and disable analog functionality

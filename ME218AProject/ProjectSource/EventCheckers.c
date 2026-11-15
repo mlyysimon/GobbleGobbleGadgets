@@ -148,15 +148,20 @@ bool Check4Buttons(void)
   for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
     bool CurrentPressed = ButtonIsPressed((Button_t)i);
     
-    if (CurrentPressed && !LastPressed[i] && (uint16_t)(CurrentTime - LastChangeTime[i]) >= DEBOUNCE_MS) {
+    if (CurrentPressed != LastPressed[i] && (uint16_t)(CurrentTime - LastChangeTime[i]) >= DEBOUNCE_MS) {
       LastChangeTime[i] = CurrentTime;
-      ES_Event_t ThisEvent;
-      ThisEvent.EventType   = ES_BUTTON;
-      ThisEvent.EventParam  = i; // Use the button index as the event parameter
-      ES_PostAll(ThisEvent);
-      ReturnVal = true;
+      LastPressed[i] = CurrentPressed;
+
+      if (CurrentPressed) {
+        ES_Event_t ThisEvent;
+        ThisEvent.EventType   = ES_BUTTON;
+        ThisEvent.EventParam  = i; // Use the button index as the event parameter
+        PostButtonService(ThisEvent);
+        ReturnVal = true;
+      }
+
     }
-    LastPressed[i] = CurrentPressed;
+
   }
   return ReturnVal;
 }

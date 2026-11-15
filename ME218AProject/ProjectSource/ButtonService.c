@@ -14,6 +14,9 @@
 #include "ES_Port.h"
 #include "terminal.h"
 #include "dbprintf.h"
+#include "GameService.h"
+#include "Button_HAL.h"
+#include "MixerService.h"
 
 /*
 event: ES_BUTTON
@@ -106,6 +109,29 @@ ES_Event_t RunButtonService(ES_Event_t ThisEvent)
     {
       // Handle button press event
       DB_printf("Button pressed: %d\r\n", ThisEvent.EventParam);
+      switch (ThisEvent.EventParam)
+      {
+        case BTN_START:
+          {
+          }
+          break;
+        case BTN_RESET:
+          {
+          }
+        break;
+        case BTN_MIXER:
+          {
+            PostMixerService(ThisEvent); // Post the event to MixerService
+          }
+          break;
+        case BTN_OVEN:
+          {
+          }
+          break;
+        default:
+          // Handle unknown button press
+          break;
+      }
     }
     break;
 
