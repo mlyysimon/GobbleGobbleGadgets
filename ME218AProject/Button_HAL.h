@@ -11,7 +11,10 @@
 #include <stdbool.h>
 
 typedef enum {
-    BUTTON_ACTION
+    BUTTON_ACTION,
+    BUTTON_MIXER,
+    BUTTON_OVEN,
+    BUTTON_RESET
 } Button_t;
 
 void Button_Init(void);

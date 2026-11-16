@@ -27,6 +27,7 @@
 #include "dbprintf.h"
 #include "../LCD_HAL.h"
 #include "../KitchenDisplay.h"
+#include "../Button_HAL.h"
 
 
 /*---------------------------- Module Variables ---------------------------*/
@@ -98,98 +99,112 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
   ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
 
   switch (CurrentState) {
-    case GAME_INIT: {
+    case GAME_INIT:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
-                DB_printf("\rTesting 1\r\n");
-                CurrentState++;
-            }
 
-            default: {}
-            break;
+            case ES_INIT:
+                WelcomeScreen();
+                break;
+
+            case ES_BUTTON:
+                if (ThisEvent.EventParam == BUTTON_ACTION) {
+                    KitchenDisplay_Init();
+                    DB_printf("\rTesting 1\r\n");
+                    CurrentState++;
+                    break;
+                }
+
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_START: {
+    case GAME_START:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 2\r\n");
                 CurrentState++;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_FRIDGE: {
+    case GAME_FRIDGE:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 3\r\n");
                 CurrentState++;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_MIXER: {
+    case GAME_MIXER:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 4\r\n");
                 CurrentState++;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_OVEN: {
+    case GAME_OVEN:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 5\r\n");
                 CurrentState++;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_RESULTS: {
+    case GAME_RESULTS:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 6\r\n");
                 CurrentState++;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    case GAME_RESET: {
+    case GAME_RESET:
         switch (ThisEvent.EventType) {
-            case ES_NEW_KEY: {
+
+            case ES_NEW_KEY:
                 DB_printf("\rTesting 7\r\n");
                 CurrentState = GAME_INIT;
-            }
+                break;
 
-            default: {}
-            break;
+            default:
+                break;
         }
 
-    } break;
+        break;
 
-    default: {}
+    default:
         break;
   }
 

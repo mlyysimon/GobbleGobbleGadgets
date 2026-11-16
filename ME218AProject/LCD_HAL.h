@@ -145,4 +145,13 @@ bool LCD_DrawOutlineRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint1
 ****************************************************************************/
 void LCD_Blackout(LCD_Display_t WhichDisplay);
 
+/****************************************************************************
+ Function
+  LCD_DrawCircle
+
+ Description
+  Draw a filled or outlined circle using the midpoint circle algorithm
+****************************************************************************/
+bool LCD_DrawCircle(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t color, bool filled);
+
 #endif	/* LCD_HAL_H */

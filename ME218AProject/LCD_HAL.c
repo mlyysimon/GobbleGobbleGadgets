@@ -516,6 +516,59 @@ void LCD_Blackout(LCD_Display_t WhichDisplay) {
     LCD_FillScreen(WhichDisplay, 0x0000);
 }
 
+/****************************************************************************
+ Function
+  LCD_DrawCircle
+
+ Description
+  Draw a filled or outlined circle using the midpoint circle algorithm
+****************************************************************************/
+bool LCD_DrawCircle(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t color, bool filled) {
+
+    bool returnVal = true;
+
+    int32_t x = 0;
+    int32_t y = radius;
+    int32_t decision = 1 - radius;
+
+    while (x <= y) {
+
+        if (filled) {
+            // Draw horizontal lines to fill the circle
+            if (!LCD_FillRectangle(WhichDisplay, centerX - y, centerY + x, centerX + y, centerY + x, color)) returnVal = false;
+            if (!LCD_FillRectangle(WhichDisplay, centerX - y, centerY - x, centerX + y, centerY - x, color)) returnVal = false;
+            if (!LCD_FillRectangle(WhichDisplay, centerX - x, centerY + y, centerX + x, centerY + y, color)) returnVal = false;
+            if (!LCD_FillRectangle(WhichDisplay, centerX - x, centerY - y, centerX + x, centerY - y, color)) returnVal = false;
+
+        } else {
+            // Draw eight symmetrical points around the circle
+            int32_t dx[8] = { x, -x, x, -x, y, -y, y, -y };
+            int32_t dy[8] = { y, y, -y, -y, x, x, -x, -x };
+
+            for (uint8_t i = 0; i < 8; i++) {
+                uint16_t px = centerX + dx[i];
+                uint16_t py = centerY + dy[i];
+
+                if (!LCD_FillRectangle(WhichDisplay, px, py, px, py, color)) {
+                    returnVal = false;
+                }
+            }
+        }
+
+        // Update midpoint decision variable
+        x++;
+
+        if (decision < 0) {
+            decision += 2 * x + 1;
+        } else {
+            y--;
+            decision += 2 * (x - y) + 1;
+        }
+    }
+
+    return returnVal;
+}
+
 /**************************** Private Helpers ******************************/
 
 /****************************************************************************

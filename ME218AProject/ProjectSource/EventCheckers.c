@@ -40,51 +40,10 @@
 // actual functionsdefinition
 #include "EventCheckers.h"
 
-// This is the event checking function sample. It is not intended to be
-// included in the module. It is only here as a sample to guide you in writing
-// your own event checkers
-#if 0
-/****************************************************************************
- Function
-   Check4Lock
- Parameters
-   None
- Returns
-   bool: true if a new event was detected
- Description
-   Sample event checker grabbed from the simple lock state machine example
- Notes
-   will not compile, sample only
- Author
-   J. Edward Carryer, 08/06/13, 13:48
-****************************************************************************/
-bool Check4Lock(void)
-{
-  static uint8_t  LastPinState = 0;
-  uint8_t         CurrentPinState;
-  bool            ReturnVal = false;
+#include "../Button_HAL.h"
 
-  CurrentPinState = LOCK_PIN;
-  // check for pin high AND different from last time
-  // do the check for difference first so that you don't bother with a test
-  // of a port/variable that is not going to matter, since it hasn't changed
-  if ((CurrentPinState != LastPinState) &&
-      (CurrentPinState == LOCK_PIN_HI)) // event detected, so post detected event
-  {
-    ES_Event ThisEvent;
-    ThisEvent.EventType   = ES_LOCK;
-    ThisEvent.EventParam  = 1;
-    // this could be any of the service post functions, ES_PostListx or
-    // ES_PostAll functions
-    ES_PostAll(ThisEvent);
-    ReturnVal = true;
-  }
-  LastPinState = CurrentPinState; // update the state for next time
-
-  return ReturnVal;
-}
-
-#endif
+// Module Defines
+#define NUM_BUTTONS 4
 
 /****************************************************************************
  Function
@@ -118,4 +77,26 @@ bool Check4Keystroke(void)
   }
   return false;
 }
+
+bool CheckButton(void) {
+    static bool lastButtonState[NUM_BUTTONS] = {}; //initializes to false
+    bool currentButtonState[NUM_BUTTONS] = {};
+    bool EventDetected = false;
+
+    for (uint8_t button = 0; button < NUM_BUTTONS; button++) {
+      currentButtonState[button] = Button_IsPressed(button);
+
+      if (currentButtonState[button] && !lastButtonState[button]) {
+        ES_Event_t ThisEvent;
+        ThisEvent.EventType = ES_BUTTON;
+        ThisEvent.EventParam = button;
+        EventDetected = ES_PostAll(ThisEvent);
+      }
+
+      lastButtonState[button] = currentButtonState[button];
+    }
+
+    return EventDetected;
+}
+
 
