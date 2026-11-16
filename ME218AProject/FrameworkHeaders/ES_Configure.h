@@ -33,7 +33,7 @@
 /****************************************************************************/
 // This macro determines that nuber of services that are *actually* used in
 // a particular application. It will vary in value from 1 to MAX_NUM_SERVICES
-#define NUM_SERVICES 4
+#define NUM_SERVICES 5
 
 /****************************************************************************/
 // These are the definitions for Service 0, the lowest priority service.
@@ -96,11 +96,11 @@
 // These are the definitions for Service 4
 #if NUM_SERVICES > 4
 // the header file with the public function prototypes
-#define SERV_4_HEADER "TestHarnessService4.h"
+#define SERV_4_HEADER "Result.h"
 // the name of the Init function
-#define SERV_4_INIT InitTestHarnessService4
+#define SERV_4_INIT InitResultService
 // the name of the run function
-#define SERV_4_RUN RunTestHarnessService4
+#define SERV_4_RUN RunResultService
 // How big should this services Queue be?
 #define SERV_4_QUEUE_SIZE 3
 #endif
@@ -263,6 +263,8 @@ typedef enum
   ES_LOCK,
   ES_UNLOCK,
   ES_BUTTON,                /* signals a button press */
+  ES_MIXER_DONE,              /* signals that the mixer has finished spinning */
+  ES_OVEN_RESULT,             /* signals the result of the oven cooking process */
   ES_ENTRY,                 /* used as example in HSMTemplate, adding here for successful CMake */
   ES_ENTRY_HISTORY,         /* example in HSMTemplate */
   ES_EXIT                   /* example in HSMTemplate */

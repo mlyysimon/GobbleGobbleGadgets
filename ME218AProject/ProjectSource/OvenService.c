@@ -13,14 +13,14 @@
 
 #include "OvenService.h"
 #include "Button_HAL.h"
-
+#include "Result.h"
 
 #define OVEN_TIMER 12
-#define BAKE_TIME 5000u // 10 seconds for testing
+#define BAKE_TIME 3000u // 3 seconds for testing
 
 
 typedef enum {
-  Idle, Yellow, Green, Red, Result
+  Idle, Yellow, Green, Red
 } OvenState_t;
 
 static uint8_t      MyPriority;
@@ -59,6 +59,9 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
   ES_Event_t ReturnEvent;
   ReturnEvent.EventType = ES_NO_EVENT;
 
+  ES_Event_t ResultEvent;
+  ResultEvent.EventType = ES_OVEN_RESULT;
+
 
   switch (ThisEvent.EventType)
   {
@@ -80,20 +83,19 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
             DB_printf("Yellow state\r\n");
             break;
           case Yellow:
-            CurrentState = Result;
-            DB_printf("Not cooked! Press button again to restart.\r\n");
+            CurrentState = Idle;
+            ResultEvent.EventParam = OVEN_YELLOW;
+            PostResultService(ResultEvent);
             break;
           case Green:
-            CurrentState = Result;
-            DB_printf("Perfectly cooked! Press button again to restart.\r\n");
+            CurrentState = Idle;
+            ResultEvent.EventParam = OVEN_GREEN;
+            PostResultService(ResultEvent);
             break;
           case Red:
-            CurrentState = Result;
-            DB_printf("Overcooked! Press button again to restart.\r\n");
-            break;
-          case Result:
             CurrentState = Idle;
-            DB_printf("Restarting. Press button to start.\r\n");
+            ResultEvent.EventParam = OVEN_RED;
+            PostResultService(ResultEvent);
             break;
           default:
             break;
@@ -119,8 +121,9 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
             DB_printf("Red state\r\n");
             break;
           case Red:
-            CurrentState = Result;
-            DB_printf("Food burned; restart\r\n");
+            CurrentState = Idle;
+            ResultEvent.EventParam = OVEN_RED;
+            PostResultService(ResultEvent);
             break;
           default:
             break;
