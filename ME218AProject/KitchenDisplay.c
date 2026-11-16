@@ -12,6 +12,7 @@
 /*----------------------------- Include Files -----------------------------*/
 #include <xc.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <stdint.h>    // uint8_t, uint16_t, etc.
 #include "LCD_HAL.h"
 #include "BITMAP.h"
@@ -22,11 +23,24 @@
 #define SPEECH_BG_COLOR 0xf652
 #define SPEECH_OUTLINE 0x48c1
 
-#define BORDER_CONTRAST 0xA263
+#define BORDER_CONTRAST 0x91c0
 #define BORDER_SQUARE_SIZE 10
 #define KITCHEN_WIDTH 480
 #define KITCHEN_HEIGHT 320
 
+#define NUM_INACTIVE_MESSAGES 5
+#define NUM_PHASES 5
+
+/*----------------------------- Module Variables ---------------------------*/
+static const char *InactiveMessages[NUM_INACTIVE_MESSAGES] = {
+    "Gobble gobble! Did someone fall asleep on the job? Wake up!",
+    "Hello? Anybody cooking? My feathers are turning gray over here!",
+    "Someone's been slacking in my kitchen! Back to square one!",
+    "No worries, young chef! Even the best cooks need a breather. Let's start fresh!",
+    "Oopsie! Looks like our little chef needs a break. Come back when you're ready!"
+};
+
+/*--------------------------- Function Prototypes --------------------------*/
 static void Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
 static void Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
                                 uint8_t thickness);
@@ -48,12 +62,12 @@ void WelcomeScreen(void) {
     KitchenDisplay_DrawCheckeredBorder();
 
     // Welcome message
-    LCD_DrawText(LCD_KITCHEN, 0, 40, KITCHEN_WIDTH - 1, 70, "Welcome to", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 4, LCD_ALIGN_CENTER);
-    LCD_DrawText(LCD_KITCHEN, 0, 80, KITCHEN_WIDTH - 1, 160, "Gobble Gobble's\nKitchen", 0xD800, KITCHEN_BG_COLOR, 6, LCD_ALIGN_CENTER);
-    LCD_FillRectangle(LCD_KITCHEN, 30, 176, KITCHEN_WIDTH - 30, 178, SPEECH_OUTLINE);
-    LCD_DrawBitmap(LCD_KITCHEN, 224, 160, Bitmap_Get(BITMAP_CHEF_HAT), KITCHEN_BG_COLOR);
-    LCD_DrawText(LCD_KITCHEN, 0, 210, KITCHEN_WIDTH - 1, KITCHEN_HEIGHT - 2 * BORDER_SQUARE_SIZE - 5, "Press START\nto begin!", 0x000, KITCHEN_BG_COLOR, 5, LCD_ALIGN_CENTER);
-    drawButton(445, 265, 15, 0x0000, KITCHEN_BG_COLOR);
+    LCD_DrawText(LCD_KITCHEN, 0, 40, KITCHEN_WIDTH - 1, 70, "--Welcome to--", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_CENTER);
+    LCD_DrawText(LCD_KITCHEN, 0, 80, KITCHEN_WIDTH - 1, 170, "Gobble Gobbles'\nKitchen", 0x7041, KITCHEN_BG_COLOR, 4, LCD_ALIGN_CENTER);
+    LCD_FillRectangle(LCD_KITCHEN, 30, 180, KITCHEN_WIDTH - 30, 182, BORDER_CONTRAST);
+    LCD_DrawBitmap(LCD_KITCHEN, 224, 165, Bitmap_Get(BITMAP_CHEF_HAT), KITCHEN_BG_COLOR);
+    LCD_DrawText(LCD_KITCHEN, 0, 210, KITCHEN_WIDTH - 1, KITCHEN_HEIGHT - 2 * BORDER_SQUARE_SIZE - 5, "Press START\nto begin!", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_CENTER);
+    drawButton(445, 265, 15, SPEECH_OUTLINE, KITCHEN_BG_COLOR);
 }
 
 /****************************************************************************
@@ -71,17 +85,14 @@ void KitchenDisplay_Init(void) {
     LCD_FillRectangle(LCD_KITCHEN, 25, 45, 455, 185, SPEECH_BG_COLOR);
     LCD_DrawOutlineRectangle(LCD_KITCHEN, 20, 40, 460, 190, SPEECH_OUTLINE, 5);
     Kitchen_DrawBubbleTail(115, 186, 40, 20, SPEECH_BG_COLOR, SPEECH_OUTLINE, 5);
-    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, "Hello there, young chef. My name is Chef Gobbles, welcome to my kitchen!", 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
+    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, "GOBBLE GOBBLE!", 0x0000, SPEECH_BG_COLOR, 2, LCD_ALIGN_LEFT);
 
     // Draw the turkey
     LCD_DrawBitmap(LCD_KITCHEN, 30, 210, Bitmap_Get(BITMAP_CHEF_GOBBLES), KITCHEN_BG_COLOR);
 
     // Create nameplate
     LCD_FillRectangle(LCD_KITCHEN, 120, 240, 250, 280, SPEECH_OUTLINE);
-    LCD_DrawText(LCD_KITCHEN, 125, 250, 245, 275, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 2, LCD_ALIGN_CENTER);
-
-    // Phase Tracker
-    LCD_DrawText(LCD_KITCHEN, 300, 255, 455, 275, "*------", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_RIGHT);
+    LCD_DrawText(LCD_KITCHEN, 125, 249, 245, 276, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 1, LCD_ALIGN_CENTER);
 }
 
 /****************************************************************************
@@ -97,7 +108,58 @@ void KitchenDisplay_ShowMessage(const char *message) {
     LCD_FillRectangle(LCD_KITCHEN, 25, 45, 455, 185, SPEECH_BG_COLOR);
     
     // Display text
-    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, message, 0x0000, SPEECH_BG_COLOR, 4, LCD_ALIGN_LEFT);
+    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, message, 0x0000, SPEECH_BG_COLOR, 2, LCD_ALIGN_LEFT);
+}
+
+/****************************************************************************
+ Function
+  KitchenDisplay_ShowInactiveMessage
+
+ Description
+  Pick a random inactive message and display it
+****************************************************************************/
+void KitchenDisplay_ShowInactiveMessage(void) {
+    uint8_t choice = rand() % NUM_INACTIVE_MESSAGES;
+
+    KitchenDisplay_ShowMessage(InactiveMessages[choice]);
+}
+
+/****************************************************************************
+ Function
+  KitchenDisplay_ShowImage
+
+ Description
+  Display an image in the middle of the kitchen speech bubble
+****************************************************************************/
+void KitchenDisplay_ShowImage(Bitmap_ID_t bitmap) {
+    // clear out speech bubble
+    LCD_FillRectangle(LCD_KITCHEN, 25, 45, 455, 185, SPEECH_BG_COLOR);
+
+    // draw the bitmap
+    LCD_DrawBitmap(LCD_KITCHEN, 190, 65, Bitmap_Get(bitmap), SPEECH_BG_COLOR);
+}
+
+/****************************************************************************
+ Function
+  KitchenDisplay_PhaseTracker
+
+ Description
+  Display the current phase user is on.
+****************************************************************************/
+void KitchenDisplay_PhaseTracker(int8_t phase) {
+    char textData[NUM_PHASES + 1];
+
+    for (uint8_t i = 0; i < NUM_PHASES; i++) {
+        if (phase - 1 == i) {
+            textData[i] = '*';
+        } else {
+            textData[i] = '-';
+        }
+    }
+
+    textData[NUM_PHASES] = '\0';
+
+    LCD_DrawText(LCD_KITCHEN, 300, 255, 455, 275, textData, SPEECH_OUTLINE, KITCHEN_BG_COLOR, 2, LCD_ALIGN_RIGHT);
 }
 
 // Private

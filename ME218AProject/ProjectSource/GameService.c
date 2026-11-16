@@ -29,11 +29,23 @@
 #include "../KitchenDisplay.h"
 #include "../Button_HAL.h"
 
+/*----------------------------- Module Defines ----------------------------*/
+#define INACTIVE_TIME 20000 // 20 seconds
+#define MESSAGE_TIME 3500 // 4 seconds
+#define NUM_INTRO_MESSAGES 4
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
 static uint8_t MyPriority;
 static GameState_t CurrentState;
+static uint8_t introIndex;
+
+static const char *IntroMessages[NUM_INTRO_MESSAGES] = {
+    "Gorbon Gabsey sent me a new chef? Good gravy... Well, let's see what you can do!",
+    "Today, we'll be making...\n...\n...\n... PUMPKIN PIE!",
+    "I'll show you hints for each step, but don't expect me to hold your wing.",
+    "Now, let's get cooking! Chop chop!"
+};
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -55,6 +67,7 @@ bool InitGameService(uint8_t Priority) {
 
   MyPriority = Priority;
   CurrentState = GAME_INIT;
+  introIndex = 0;
 
   clrScrn();
   DB_printf( "Game Initialization!\r\n");
@@ -95,22 +108,45 @@ bool PostGameService(ES_Event_t ThisEvent) {
    add your description here
 ****************************************************************************/
 ES_Event_t RunGameService(ES_Event_t ThisEvent) {
-  ES_Event_t ReturnEvent;
-  ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
+    ES_Event_t ReturnEvent;
+    ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
 
-  switch (CurrentState) {
+    // every user input during the game will refresh the inactivity timer
+    if (ThisEvent.EventType == ES_BUTTON && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+        ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
+    }
+
+    // if the inactivity timer times out at any game state, reset the game and display inactivity message to alert user
+    if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == INACTIVITY_TIMER && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+        CurrentState = GAME_RESET;
+        KitchenDisplay_ShowInactiveMessage();
+        ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+    }
+
+    // if the user presses the reset button at any game state, reset the game and display the reset message and alert user
+    if (ThisEvent.EventType == ES_NEW_KEY && ThisEvent.EventParam == 'r' && (CurrentState == GAME_START || CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+        CurrentState = GAME_RESET;
+        KitchenDisplay_ShowMessage("Well, that was a hot mess...Let's give it another shot!");
+        ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+        ES_Timer_StopTimer(INACTIVITY_TIMER);
+    }
+
+    switch (CurrentState) {
     case GAME_INIT:
         switch (ThisEvent.EventType) {
 
             case ES_INIT:
+                // display welcome screen
                 WelcomeScreen();
                 break;
 
             case ES_BUTTON:
+                // pressed start, begin game with intro sequence and start inactivity timer
                 if (ThisEvent.EventParam == BUTTON_ACTION) {
+                    CurrentState = GAME_START;
                     KitchenDisplay_Init();
-                    DB_printf("\rTesting 1\r\n");
-                    CurrentState++;
+                    KitchenDisplay_PhaseTracker(GAME_START);
+                    ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
                     break;
                 }
 
@@ -123,9 +159,28 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     case GAME_START:
         switch (ThisEvent.EventType) {
 
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 2\r\n");
-                CurrentState++;
+            case ES_TIMEOUT:
+
+                if (ThisEvent.EventParam == MESSAGE_TIMER) {
+                    // display intro message
+                    if (introIndex < NUM_INTRO_MESSAGES) {
+                        KitchenDisplay_ShowMessage(IntroMessages[introIndex]);
+                    // when intro message finishes, display the fridge hint
+                    } else {
+                        KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
+                        KitchenDisplay_PhaseTracker(GAME_FRIDGE);
+                    }
+                    introIndex++;
+
+                    // Keep displaying messages until finished the sequence and move to fridge state
+                    if (introIndex <= NUM_INTRO_MESSAGES) {
+                        ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+                    } else {
+                        introIndex = 0;
+                        ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
+                        CurrentState = GAME_FRIDGE;
+                    }
+                }
                 break;
 
             default:
@@ -137,11 +192,6 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     case GAME_FRIDGE:
         switch (ThisEvent.EventType) {
 
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 3\r\n");
-                CurrentState++;
-                break;
-
             default:
                 break;
         }
@@ -150,11 +200,6 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
     case GAME_MIXER:
         switch (ThisEvent.EventType) {
-
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 4\r\n");
-                CurrentState++;
-                break;
 
             default:
                 break;
@@ -165,11 +210,6 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     case GAME_OVEN:
         switch (ThisEvent.EventType) {
 
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 5\r\n");
-                CurrentState++;
-                break;
-
             default:
                 break;
         }
@@ -179,23 +219,28 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     case GAME_RESULTS:
         switch (ThisEvent.EventType) {
 
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 6\r\n");
-                CurrentState++;
-                break;
-
             default:
                 break;
         }
 
         break;
 
+    // resetting the game
     case GAME_RESET:
+        
+        // reset all parameters here
+        introIndex = 0;
+
         switch (ThisEvent.EventType) {
 
-            case ES_NEW_KEY:
-                DB_printf("\rTesting 7\r\n");
-                CurrentState = GAME_INIT;
+            // when done sending reset/inactivity message return to init (welcome screen)
+            case ES_TIMEOUT:
+                if (ThisEvent.EventParam == MESSAGE_TIMER) {
+                    CurrentState = GAME_INIT;
+                    ES_Event_t ThisEvent;
+                    ThisEvent.EventType = ES_INIT;
+                    PostGameService(ThisEvent);
+                }
                 break;
 
             default:
@@ -206,9 +251,9 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
     default:
         break;
-  }
+    }
 
-  return ReturnEvent;
+    return ReturnEvent;
 }
 
 /*------------------------------ End of file ------------------------------*/

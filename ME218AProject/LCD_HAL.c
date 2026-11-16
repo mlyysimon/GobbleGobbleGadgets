@@ -88,6 +88,8 @@ static bool LCD_WritePixelChunk(const uint8_t *data, uint16_t length);
 static void LCD_EndPixelWrite(void);
 static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t y, uint16_t areaWidth, const char * text, uint32_t length, 
                                 uint16_t textColor, uint16_t backgroundColor, uint8_t scale, LCD_Alignment_t alignment);
+static void LCD_GetGlyphBounds(unsigned char character, uint8_t *left, uint8_t *width);
+static uint32_t LCD_GetCharAdvance(unsigned char character, uint8_t scale);
 
 /****************************************************************************
  Function
@@ -238,36 +240,41 @@ bool LCD_FillScreen(LCD_Display_t WhichDisplay, uint16_t color) {
 ****************************************************************************/
 bool LCD_DrawChar(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, char character, uint16_t textColor, uint16_t backgroundColor, uint8_t scale) {
     bool returnVal = true;
+    unsigned char glyph = (unsigned char)character;
 
-    if (false == isLCD_DisplayLegal(WhichDisplay) || (unsigned char)character < 32 || (unsigned char)character > 127 || scale == 0) {
+    if (false == isLCD_DisplayLegal(WhichDisplay) || glyph < 32 || glyph > 126 || scale == 0) {
         returnVal = false;
     } else {
 
-        uint32_t xEnd = x + (4 * scale) - 1;
-        uint32_t yEnd = y + (6 * scale) - 1;
+        uint8_t left;
+        uint8_t width;
+        LCD_GetGlyphBounds(glyph, &left, &width);
+        
+        //Add one blank column after visible glyphs. A space uses four blank columns
+        uint32_t drawColumns = (glyph == ' ') ? 4 : (uint32_t)width + 1;
+        uint32_t xEnd = (uint32_t)x + drawColumns * scale - 1;
+        uint32_t yEnd = (uint32_t)y + 8U * scale - 1;
 
         if (xEnd > UINT16_MAX || yEnd > UINT16_MAX) {
             returnVal = false;
         } else if (LCD_SetAddressWindow(WhichDisplay, x, y, xEnd, yEnd)) {
             LCD_BeginPixelWrite(WhichDisplay);
 
+            // set appropriate colors
             uint8_t textData[2] = {LCD_getHighByte(textColor), LCD_getLowByte(textColor)};
             uint8_t backgroundData[2] = {LCD_getHighByte(backgroundColor), LCD_getLowByte(backgroundColor)};
         
-            for (uint8_t row = 0; row < 6; row++) {
-                uint8_t rowBits = getFontLine(character, row);
+            // write each row of a character
+            for (uint8_t row = 0; row < 8; row++) {
+                uint8_t rowBits = getFontLine(glyph, row);
 
                 // Repeat each font row vertically
                 for (uint8_t rowScale = 0; rowScale < scale; rowScale++) {
 
-                    for (uint8_t col = 0; col < 4; col++) {
-                        const uint8_t * pixelData;
-
-                        if (rowBits & (1 << (3 - col))) {
-                            pixelData = textData;
-                        } else {
-                            pixelData = backgroundData;
-                        }
+                    for (uint8_t col = 0; col < drawColumns; col++) {
+                        // column after the glyph is always background color (character spacing)
+                        bool isLit = (col < width) && (rowBits & (1U << (left + col)));
+                        const uint8_t * pixelData = isLit ? textData : backgroundData;
 
                         // Repeat each font pixel horizontally
                         for (uint8_t colScale = 0; colScale < scale; colScale++) {
@@ -303,7 +310,7 @@ bool LCD_DrawString(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, const ch
 
         for (uint32_t character = 0; text[character] != '\0'; character++) {
             if (LCD_DrawChar(WhichDisplay, currentX, y, text[character], textColor, backgroundColor, scale)) {
-                currentX += 4 * scale;
+                currentX += LCD_GetCharAdvance((unsigned char)text[character], scale);
             } else {
                 returnVal = false;
                 break;
@@ -341,36 +348,41 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
             uint32_t areaWidth = (uint32_t)xEnd - xStart + 1;
             uint32_t areaHeight = (uint32_t)yEnd - yStart + 1;
 
-            uint32_t charWidth = 4 * scale;
-            uint32_t charHeight = 6 * scale;
-
-            uint32_t maxCharsPerLine = areaWidth / charWidth;
-            uint32_t maxLines = areaHeight / charHeight;
+            uint32_t charHeight = (8 + 2) * scale;
+            uint32_t lineSpacing = 2 * scale;
+            uint32_t maxLines = (areaHeight + lineSpacing) / (charHeight + lineSpacing);
 
             uint32_t textIndex = 0;
             uint32_t currentY = yStart;
 
-            if (maxCharsPerLine == 0 || maxLines == 0) {
+            if (maxLines == 0) {
                 returnVal = false;
             } else {
-                for (uint32_t line = 0;
-                     line < maxLines && text[textIndex] != '\0'; line++) {
-
-                    if (text[textIndex] == '\0') {
-                        break;
-                    }
+                for (uint32_t line = 0; line < maxLines && text[textIndex] != '\0'; line++) {
 
                     uint32_t lineLength = 0;
                     bool wrappedAtSpace = false;
 
-                    // Count characters that fit on this line
-                    while (lineLength < maxCharsPerLine && text[textIndex + lineLength] != '\0' && text[textIndex + lineLength] != '\n') {
-                        lineLength++;
+                    // Count characters that fit on this line using their actual widths
+                    uint32_t maxCharsPerLine = 0;
+                    uint32_t lineWidth = 0;
+                    while (text[textIndex + maxCharsPerLine] != '\0' && text[textIndex + maxCharsPerLine] != '\n') {
+                        uint32_t advance = LCD_GetCharAdvance((unsigned char)text[textIndex + maxCharsPerLine], scale);
+                        if (advance == 0 || lineWidth + advance > areaWidth) {
+                            break;
+                        }
+                        lineWidth += advance;
+                        maxCharsPerLine++;
                     }
 
+                    if (maxCharsPerLine == 0 && text[textIndex] != '\n') {
+                        returnVal = false;
+                        break;
+                    }
+                    lineLength = maxCharsPerLine;
+
                     // Wrap at the last space if a word is cut off
-                    if (lineLength == maxCharsPerLine && text[textIndex + lineLength] != '\0' && text[textIndex + lineLength] != '\n' && 
-                        text[textIndex + lineLength] != ' ' && text[textIndex + lineLength - 1] != ' ') {
+                    if (text[textIndex + lineLength] != '\0' && text[textIndex + lineLength] != '\n' && text[textIndex + lineLength] != ' ' && text[textIndex + lineLength - 1] != ' ') {
 
                         uint32_t searchLength = lineLength;
 
@@ -385,15 +397,12 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
                     }
 
                     // Handle a separator space immediately after a full line
-                    if (lineLength == maxCharsPerLine &&
-                        text[textIndex + lineLength] == ' ' &&
-                        text[textIndex + lineLength + 1] != '\0') {
+                    if (lineLength == maxCharsPerLine && text[textIndex + lineLength] == ' ' && text[textIndex + lineLength + 1] != '\0') {
                         wrappedAtSpace = true;
                     }
 
                     // Draw this line with the requested alignment
-                    if (!LCD_DrawTextLine(WhichDisplay, xStart, (uint16_t)currentY, (uint16_t)areaWidth, text + textIndex, lineLength, textColor, 
-                        backgroundColor, scale, alignment)) {
+                    if (!LCD_DrawTextLine(WhichDisplay, xStart, (uint16_t)currentY, (uint16_t)areaWidth, text + textIndex, lineLength, textColor, backgroundColor, scale, alignment)) {
                         returnVal = false;
                         break;
                     }
@@ -411,7 +420,7 @@ bool LCD_DrawText(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, 
                         textIndex++;
                     }
 
-                    currentY += charHeight;
+                    currentY += charHeight + lineSpacing;
                 }
 
                 // Check whether the entire string was displayed
@@ -853,8 +862,11 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
         returnVal = false;
     } else {
 
-        //Calculate lineWidth = character count * 4 (width of each character) * scale
-        uint32_t lineWidth = length * 4 * scale;
+        // Calculate line width using proportional character spacing
+        uint32_t lineWidth = 0;
+        for (uint32_t i = 0; i < length; i++) {
+            lineWidth += LCD_GetCharAdvance((unsigned char)text[i], scale);
+        }
         uint32_t currentX;
 
         if (lineWidth <= areaWidth) {
@@ -873,7 +885,7 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
                     break;
                 }
 
-                currentX += 4 * scale;
+                currentX += LCD_GetCharAdvance((unsigned char)text[i], scale);
             }
         } else {
             returnVal = false;
@@ -881,4 +893,55 @@ static bool LCD_DrawTextLine(LCD_Display_t WhichDisplay, uint16_t xStart, uint16
     }
 
     return returnVal;
+}
+
+/****************************************************************************
+ Function
+  LCD_GetGlyphBounds
+
+ Description
+  Find the leftmost and rightmost lit columns of an 8x8 glyph.
+****************************************************************************/
+static void LCD_GetGlyphBounds(unsigned char character, uint8_t *left, uint8_t *width) {
+    uint8_t minCol = 8;
+    uint8_t maxCol = 0;
+
+    for (uint8_t row = 0; row < 8; row++) {
+        uint8_t bits = getFontLine(character, row);
+        for (uint8_t col = 0; col < 8; col++) {
+            if (bits & (1U << col)) {
+                if (col < minCol) minCol = col;
+                if (col > maxCol) maxCol = col;
+            }
+        }
+    }
+
+    if (minCol == 8) { // Space or empty glyph
+        *left = 0;
+        *width = 0;
+    } else {
+        *left = minCol;
+        *width = maxCol - minCol + 1;
+    }
+}
+
+/****************************************************************************
+ Function
+  LCD_GetCharAdvance
+
+ Description
+  Return character width including a one-column gap, scaled for the LCD.
+****************************************************************************/
+static uint32_t LCD_GetCharAdvance(unsigned char character, uint8_t scale) {
+    if (character < 32 || character > 126) {
+        return 0;
+    }
+    if (character == ' ') {
+        return 4U * scale;
+    }
+
+    uint8_t left;
+    uint8_t width;
+    LCD_GetGlyphBounds(character, &left, &width);
+    return ((uint32_t)width + 1U) * scale;
 }
