@@ -111,22 +111,22 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent)
             DB_printf("in Init State");
             if ((ThisEvent.EventType == ES_BUTTON) && (ThisEvent.EventParam == BTN_START)){
                 DB_printf("Game Initiated!");
-                CurrentState = GAME_FRIDGE;
+                CurrentState = GAME_IDLE;
             } 
         break;
 
         case GAME_IDLE:
             DB_printf("in Idle State");
-            if ((ThisEvent.EventType == ES_BUTTON) && (ThisEvent.EventParam == BTN_START)){
-                DB_printf("Game Start!");
+
+            if (ThisEvent.EventType == ES_DOOR_OPEN){
+                DB_printf("Fridge door open\r\n");
                 CurrentState = GAME_FRIDGE;
-            } 
-            
+            }
         break;
 
         case GAME_FRIDGE:
-            if ((ThisEvent.EventType == ES_BUTTON) && (ThisEvent.EventParam == BTN_START)){
-                DB_printf("Fridge complete, move on to mixer!");
+            if ((ThisEvent.EventType == ES_DOOR_CLOSED)){
+                DB_printf("Fridge door closed, move on to mixer!");
                 CurrentState = GAME_MIXER;
             } 
         break;
@@ -157,8 +157,6 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent)
         break;
 
         case GAME_RESET:
-    
-            ES_Timer_InitTimer(RESET_TIMER, RESET_TIME);
             if ((ThisEvent.EventType == ES_TIMEOUT) && (ThisEvent.EventParam == RESET_TIMER)){
                 CurrentState = GAME_IDLE;
             }
@@ -166,7 +164,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent)
         break;
 
 
-        Default:
+        default:
         {
             // No other events are handled by this service
         }

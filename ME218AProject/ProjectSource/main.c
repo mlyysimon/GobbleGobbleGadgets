@@ -16,6 +16,7 @@
 #include "ES_Port.h"
 #include "Button_HAL.h"
 #include "PIC32_SPI_HAL.h"
+#include "IR_HAL.h"
 
 void main(void)
 {
@@ -34,6 +35,7 @@ void main(void)
     SPISetEnhancedBuffer(SPI_SPI1, false);  
   
   InitButtons();
+  InitIR();
 
 
   // now initialize the Events and Services Framework and start it running

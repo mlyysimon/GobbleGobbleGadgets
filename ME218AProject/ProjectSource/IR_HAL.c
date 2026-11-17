@@ -1,5 +1,5 @@
 // IR_HAL.c
-#if 0
+
 #include <xc.h>
 #include "IR_HAL.h"
 
@@ -18,4 +18,3 @@ bool DoorIsOpen(void)
 }
 
 
-#endif

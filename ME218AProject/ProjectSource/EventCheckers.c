@@ -44,6 +44,8 @@
 
 #include "ES_Timers.h"
 
+#include "IR_HAL.h"
+
 #define DEBOUNCE_MS 50 // Debounce time in milliseconds
 
 // This is the event checking function sample. It is not intended to be
@@ -135,7 +137,7 @@ bool Check4Keystroke(void)
    bool: true if a new button press was detected & posted
  Description
    checks to see if a new button press is detected and, if so,
-   posts an ES_Button event to TestHarnessService0
+   posts an ES_Button event to GameService
 
 ****************************************************************************/
 bool Check4Buttons(void)
@@ -166,3 +168,47 @@ bool Check4Buttons(void)
   return ReturnVal;
 }
 
+
+/****************************************************************************
+ Function
+   Check4Door
+ Parameters
+   None
+ Returns
+   bool: true if door is open
+
+****************************************************************************/
+#define DOOR_DEBOUNCE_MS 30
+
+bool Check4Door(void)
+{
+  static bool     Initialized = false;
+  static bool     LastOpen;
+  static uint16_t LastChangeTime;
+  uint16_t Now = ES_Timer_GetTime();
+  bool CurrentOpen = DoorIsOpen();
+
+  if (!Initialized) {                 // first call: learn the starting state, post nothing
+    LastOpen = CurrentOpen;
+    LastChangeTime = Now;
+    Initialized = true;
+    return false;
+  }
+
+  if (CurrentOpen != LastOpen &&
+      (uint16_t)(Now - LastChangeTime) >= DOOR_DEBOUNCE_MS) {
+    LastOpen = CurrentOpen;
+    LastChangeTime = Now;
+
+    ES_Event_t ThisEvent;
+    if (CurrentOpen){
+      ThisEvent.EventType = ES_DOOR_OPEN;
+    } else{
+      ThisEvent.EventType = ES_DOOR_CLOSED;
+    }
+    ThisEvent.EventParam = 0;
+    PostGameService(ThisEvent);
+    return true;
+  }
+  return false;
+}

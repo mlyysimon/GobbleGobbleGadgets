@@ -263,6 +263,8 @@ typedef enum
   ES_LOCK,
   ES_UNLOCK,
   ES_BUTTON,                /* signals a button press */
+  ES_DOOR_OPEN,
+  ES_DOOR_CLOSED,
   ES_GAME_RESET,
   ES_MIXER_DONE,              /* signals that the mixer has finished spinning */
   ES_OVEN_RESULT,             /* signals the result of the oven cooking process */
@@ -303,7 +305,7 @@ typedef enum
 
 /****************************************************************************/
 // This is the list of event checking functions
-#define EVENT_CHECK_LIST Check4Keystroke, Check4Buttons
+#define EVENT_CHECK_LIST Check4Keystroke, Check4Buttons, Check4Door
 
 /****************************************************************************/
 // These are the definitions for the post functions to be executed when the
