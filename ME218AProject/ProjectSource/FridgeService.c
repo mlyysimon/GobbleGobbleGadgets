@@ -27,6 +27,11 @@
 #include "terminal.h"
 #include "dbprintf.h"
 #include "../LCD_HAL.h"
+#include "../KitchenDisplay.h"
+#include "../FridgeDisplay.h"
+
+/*----------------------------- Module Defines ----------------------------*/
+#define MESSAGE_TIME 3500
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
@@ -94,6 +99,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
     // if received instruction to reset, move back to fridge inactive state and reset display
     if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == FRIDGE_INACTIVE) {
         CurrentState = FRIDGE_INACTIVE;
+        ES_Timer_StopTimer(F_MESSAGE_TIMER);
         LCD_FillScreen(LCD_FRIDGE, 0x0000);
     }
 
@@ -104,8 +110,8 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 case ES_MOVE_STATE:
                     if (ThisEvent.EventParam == FRIDGE_WAIT_OPEN) {
                         CurrentState = FRIDGE_WAIT_OPEN;
-                        LCD_FillScreen(LCD_FRIDGE, 0xF800);
-                        DB_printf("\rFridge entered WAIT_OPEN state\r\n");
+                        FridgeDisplay_Init();
+                        DB_printf("Fridge entered WAIT_OPEN state\r\n");
                     }
                     break;
 
@@ -118,6 +124,12 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_WAIT_OPEN:
             switch (ThisEvent.EventType) {
 
+                case ES_NEW_KEY:
+                    if (ThisEvent.EventParam == 'o') {
+                        DB_printf("Opening fridge\r\n");
+                        CurrentState = FRIDGE_SELECT_INGREDIENT;
+                    }
+
                 default:
                     break;
             }
@@ -126,6 +138,19 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
         case FRIDGE_SELECT_INGREDIENT:
             switch (ThisEvent.EventType) {
+
+                case ES_NEW_KEY:
+                    if (ThisEvent.EventParam == 'c') {
+                        DB_printf("Closing fridge\r\n");
+                        KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
+                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
+                    }
+                    break;
+                
+                case ES_TIMEOUT:
+                    if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
+                        KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
+                    }
 
                 default:
                     break;
@@ -136,6 +161,20 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_SELECT_QUANTITY:
             switch (ThisEvent.EventType) {
 
+                case ES_NEW_KEY:
+                    if (ThisEvent.EventParam == 'c') {
+                        DB_printf("Closing fridge\r\n");
+                        KitchenDisplay_ShowMessage("You haven't chosen the amount, yet! Do you think these decisions happen automatically?");
+                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
+                    }
+                    break;
+                
+                case ES_TIMEOUT:
+                    if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
+                        KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
+                    }
+                    break;
+
                 default:
                     break;
             }
@@ -144,6 +183,20 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
         case FRIDGE_CHOICE:
             switch (ThisEvent.EventType) {
+
+                case ES_NEW_KEY:
+                    if (ThisEvent.EventParam == 'c') {
+                        DB_printf("Closing fridge\r\n");
+                        KitchenDisplay_ShowMessage("You're not quite done with the fridge yet.");
+                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
+                    }
+                    break;
+                
+                case ES_TIMEOUT:
+                    if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
+                        KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
+                    }
+                    break;
 
                 default:
                     break;

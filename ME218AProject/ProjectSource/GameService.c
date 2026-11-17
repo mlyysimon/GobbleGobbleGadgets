@@ -32,7 +32,7 @@
 
 /*----------------------------- Module Defines ----------------------------*/
 #define INACTIVE_TIME 20000 // 20 seconds
-#define MESSAGE_TIME 3500 // 4 seconds
+#define MESSAGE_TIME 1000 // 4 seconds
 #define NUM_INTRO_MESSAGES 4
 
 /*---------------------------- Module Variables ---------------------------*/
@@ -71,7 +71,7 @@ bool InitGameService(uint8_t Priority) {
   introIndex = 0;
 
   clrScrn();
-  DB_printf( "Game Initialization!\r\n");
+  DB_printf( "\rGame Initialization!\r\n");
 
   // post the initial transition event
   ThisEvent.EventType = ES_INIT;
@@ -108,6 +108,7 @@ bool PostGameService(ES_Event_t ThisEvent) {
 ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     ES_Event_t ReturnEvent;
     ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
+    bool enteringReset = false;
 
     // every user input during the game will refresh the inactivity timer
     if (ThisEvent.EventType == ES_BUTTON && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
@@ -117,6 +118,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     // if the inactivity timer times out at any game state, reset the game and display inactivity message to alert user
     if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == INACTIVITY_TIMER && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
         CurrentState = GAME_RESET;
+        enteringReset = true;
         KitchenDisplay_ShowInactiveMessage();
         ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
     }
@@ -124,13 +126,14 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     // if the user presses the reset button at any game state, reset the game and display the reset message and alert user
     if (ThisEvent.EventType == ES_NEW_KEY && ThisEvent.EventParam == 'r' && (CurrentState == GAME_START || CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
         CurrentState = GAME_RESET;
+        enteringReset = true;
         KitchenDisplay_ShowMessage("Well, that was a hot mess...Let's give it another shot!");
         ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
         ES_Timer_StopTimer(INACTIVITY_TIMER);
     }
 
     // after getting command to reset immediately post to sub-state machines to return to inactive state
-    if (CurrentState == GAME_RESET && ((ThisEvent.EventType == ES_NEW_KEY && ThisEvent.EventParam == 'r') || (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == INACTIVITY_TIMER))) {
+    if (enteringReset) {
         ES_Event_t ResetEvent;
         ResetEvent.EventType = ES_MOVE_STATE;
         ResetEvent.EventParam = 0;

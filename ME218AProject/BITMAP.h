@@ -13,7 +13,15 @@
 typedef enum {
     BITMAP_CHEF_GOBBLES,
     BITMAP_CHEF_HAT,
-    BITMAP_FRIDGE_OPEN
+    BITMAP_FRIDGE_OPEN,
+    BITMAP_PUMPKIN,
+    BITMAP_BUTTER,
+    BITMAP_MILK,
+    BITMAP_FLOUR,
+    BITMAP_EGGS,
+    BITMAP_SWEET_POTATO,
+    BITMAP_TURKEY,
+    BITMAP_BROCCOLI
 } Bitmap_ID_t;
 
 const LCD_Bitmap_t *Bitmap_Get(Bitmap_ID_t bitmapID);

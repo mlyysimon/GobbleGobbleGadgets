@@ -308,7 +308,7 @@ typedef enum
 #define TIMER_UNUSED ((pPostFunc)0)
 #define TIMER0_RESP_FUNC PostGameService
 #define TIMER1_RESP_FUNC PostGameService
-#define TIMER2_RESP_FUNC TIMER_UNUSED
+#define TIMER2_RESP_FUNC PostFridgeService
 #define TIMER3_RESP_FUNC TIMER_UNUSED
 #define TIMER4_RESP_FUNC TIMER_UNUSED
 #define TIMER5_RESP_FUNC TIMER_UNUSED
@@ -332,6 +332,7 @@ typedef enum
 
 #define INACTIVITY_TIMER 0
 #define MESSAGE_TIMER 1
+#define F_MESSAGE_TIMER 2
 
 
 #endif /* ES_CONFIGURE_H */
