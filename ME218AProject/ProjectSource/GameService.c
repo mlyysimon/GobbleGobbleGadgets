@@ -19,6 +19,7 @@
 #include "OvenService.h"
 #include "Result.h"
 #include "GameService.h"
+#include "TreatService.h"
 
 #define INACTIVE_TIMER 11
 #define INACTIVITY_TIME 20000
@@ -103,9 +104,6 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent)
         EnterReset();
     }
 
-    if (ThisEvent.EventType == ES_OVEN_RESULT && CurrentState != GAME_OVEN) {
-      DB_printf("Game: oven result ignored, state %d\r\n", CurrentState);
-    }
     
 
     switch (CurrentState){
@@ -154,6 +152,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent)
         break;
 
         case GAME_RESULTS:
+
 
         break;
 

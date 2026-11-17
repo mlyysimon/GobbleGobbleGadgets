@@ -10,6 +10,7 @@
    1 tick = 0.4 us, 1 ms = 2500 ticks, and the default period is 20 ms
    (50000 ticks), which is exactly what a servo wants.
 ****************************************************************************/
+
 #include <xc.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -56,7 +57,7 @@ static void Servo_HW_Init(void)
   ANSELBbits.ANSB3 = 0;
 
 
-  PWMSetup_BasicConfig(1);                              // OC1, Timer2, 20 ms
+  PWMSetup_BasicConfig(2);                              // OC1, Timer2, 20 ms
   PWMSetup_AssignChannelToTimer(MIXER_CHANNEL, _Timer2_);
   Servo_SetPulseWidth(STOP_US); // home position
   PWMSetup_MapChannelToOutputPin(MIXER_CHANNEL, MIXER_PIN); 
@@ -66,13 +67,16 @@ static void Servo_HW_Init(void)
 
 bool InitMixerService(uint8_t Priority)
 {
+
   ES_Event_t ThisEvent;
   MyPriority = Priority;
 
   Servo_HW_Init();
 
+
   ThisEvent.EventType = ES_INIT;
   return ES_PostToService(MyPriority, ThisEvent);
+
 }
 
 
@@ -87,6 +91,7 @@ bool PostMixerService(ES_Event_t ThisEvent)
 
 ES_Event_t RunMixerService(ES_Event_t ThisEvent)
 {
+
   ES_Event_t ReturnEvent;
   ReturnEvent.EventType = ES_NO_EVENT;
 
@@ -121,4 +126,7 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent)
       break;
   }
   return ReturnEvent;
+
 }
+
+

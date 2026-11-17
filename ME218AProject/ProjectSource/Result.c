@@ -18,6 +18,7 @@
 #include "OvenService.h"
 #include "Result.h"
 #include "GameService.h"
+#include "TreatService.h"
 
 
 
@@ -111,6 +112,7 @@ ES_Event_t RunResultService(ES_Event_t ThisEvent)
                     break;
                 case RESULT_GREEN:
                     DB_printf("Oven result: Perfectly cooked\r\n");
+                    PostTreatService(ThisEvent);
                     break;
                 case RESULT_RED:
                     DB_printf("Oven result: Burned\r\n");
