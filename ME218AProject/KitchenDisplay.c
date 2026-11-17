@@ -85,7 +85,7 @@ void KitchenDisplay_Init(void) {
     LCD_FillRectangle(LCD_KITCHEN, 25, 45, 455, 185, SPEECH_BG_COLOR);
     LCD_DrawOutlineRectangle(LCD_KITCHEN, 20, 40, 460, 190, SPEECH_OUTLINE, 5);
     Kitchen_DrawBubbleTail(115, 186, 40, 20, SPEECH_BG_COLOR, SPEECH_OUTLINE, 5);
-    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, "GOBBLE GOBBLE!", 0x0000, SPEECH_BG_COLOR, 2, LCD_ALIGN_LEFT);
+    LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, "GOBBLE GOBBLE!\nOh, sorry- I'm Chef Gobbles. Who are you?", 0x0000, SPEECH_BG_COLOR, 2, LCD_ALIGN_LEFT);
 
     // Draw the turkey
     LCD_DrawBitmap(LCD_KITCHEN, 30, 210, Bitmap_Get(BITMAP_CHEF_GOBBLES), KITCHEN_BG_COLOR);

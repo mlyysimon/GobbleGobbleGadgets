@@ -15,6 +15,7 @@
 /*----------------------------- Include Files -----------------------------*/
 // This module
 #include "../ProjectHeaders/GameService.h"
+#include "../ProjectHeaders/FridgeService.h"
 
 // Hardware
 #include <xc.h>
@@ -41,7 +42,7 @@ static GameState_t CurrentState;
 static uint8_t introIndex;
 
 static const char *IntroMessages[NUM_INTRO_MESSAGES] = {
-    "Gorbon Gabsey sent me a new chef? Good gravy... Well, let's see what you can do!",
+    "Ahh.. Gorbon Gabsey sent me a new chef? Good gravy... Well, let's see what you can do!",
     "Today, we'll be making...\n...\n...\n... PUMPKIN PIE!",
     "I'll show you hints for each step, but don't expect me to hold your wing.",
     "Now, let's get cooking! Chop chop!"
@@ -103,9 +104,6 @@ bool PostGameService(ES_Event_t ThisEvent) {
 
  Returns
    ES_Event, ES_NO_EVENT if no error ES_ERROR otherwise
-
- Description
-   add your description here
 ****************************************************************************/
 ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     ES_Event_t ReturnEvent;
@@ -129,6 +127,14 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
         KitchenDisplay_ShowMessage("Well, that was a hot mess...Let's give it another shot!");
         ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
         ES_Timer_StopTimer(INACTIVITY_TIMER);
+    }
+
+    // after getting command to reset immediately post to sub-state machines to return to inactive state
+    if (CurrentState == GAME_RESET && ((ThisEvent.EventType == ES_NEW_KEY && ThisEvent.EventParam == 'r') || (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == INACTIVITY_TIMER))) {
+        ES_Event_t ResetEvent;
+        ResetEvent.EventType = ES_MOVE_STATE;
+        ResetEvent.EventParam = 0;
+        ES_PostList00(ResetEvent);
     }
 
     switch (CurrentState) {
@@ -179,6 +185,11 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                         introIndex = 0;
                         ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
                         CurrentState = GAME_FRIDGE;
+
+                        ES_Event_t FridgeEvent;
+                        FridgeEvent.EventType = ES_MOVE_STATE;
+                        FridgeEvent.EventParam = FRIDGE_WAIT_OPEN;
+                        PostFridgeService(FridgeEvent);
                     }
                 }
                 break;
@@ -227,7 +238,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
     // resetting the game
     case GAME_RESET:
-        
+
         // reset all parameters here
         introIndex = 0;
 
