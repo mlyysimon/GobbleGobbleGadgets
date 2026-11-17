@@ -18,6 +18,7 @@
 
 // Module Defines
 
+// overall fridge color palette
 #define FRIDGE_BG               0xE71A  // warm silver/taupe
 #define FRIDGE_TILE_BG          0xFFDD  // cream
 #define FRIDGE_TILE_SEL         0xF6F6  // warm selection highlight
@@ -27,6 +28,7 @@
 #define FRIDGE_SELECTED         0xB203  // rust accent
 #define FRIDGE_TEXT             0x48c1  // dark brown
 
+// fridge ingredient tiles
 #define TILE_WIDTH              148
 #define TILE_HEIGHT             110
 #define TILE_LEFT               8
@@ -34,9 +36,6 @@
 #define TILE_STEP_X             156
 #define TILE_STEP_Y             118
 #define TILE_ICON_SIZE          64
-#define QUANTITY_LENGTH         15
-
-#define FRIDGE_NUM_INGREDIENTS 8
 
 // Quantity screen layout
 #define Q_TILE_X0               86
@@ -63,11 +62,9 @@
 
 // Module Variables
 
-static uint8_t selectedIngredient;
-static bool purchased[FRIDGE_NUM_INGREDIENTS];
-static char quantities[FRIDGE_NUM_INGREDIENTS][QUANTITY_LENGTH + 1];
+static uint8_t selectedIngredient; // last highlighted selection
 static bool quantityScreenVisible;
-static uint8_t displayedQuantity;
+static uint16_t displayedQuantity;
 static uint16_t displayedBarWidth;
 static bool choiceScreenVisible;
 static bool continueSelected;
@@ -83,9 +80,9 @@ static const Bitmap_ID_t IngredientBitmaps[FRIDGE_NUM_INGREDIENTS] = {
 };
 
 // Private Function Prototypes
-static void DrawIngredientBorder(uint8_t ingredient);
-static void DrawIngredientTile(uint8_t ingredient);
-static void DrawQuantityNumber(uint8_t quantity);
+static void DrawIngredientBorder(uint8_t ingredient, const bool purchased[]);
+static void DrawIngredientTile(uint8_t ingredient, const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
+static void DrawQuantityNumber(uint16_t quantity);
 static void DrawChoiceOption(bool isContinue);
 
 // Module Functions
@@ -97,16 +94,13 @@ static void DrawChoiceOption(bool isContinue);
   Initial fridge display showing all ingredients with selection on top left
   and no purchased ingredients
 ****************************************************************************/
-void FridgeDisplay_Init(void) {
+void FridgeDisplay_Init(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]) {
     selectedIngredient = FRIDGE_PUMPKIN;
     continueSelected = false;
+    quantityScreenVisible = false;
+    choiceScreenVisible = false;
 
-    for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
-        purchased[i] = false;
-        quantities[i][0] = '\0';
-    }
-
-    FridgeDisplay_ShowIngredients();
+    FridgeDisplay_ShowIngredients(purchased, quantities);
 }
 
 /****************************************************************************
@@ -116,7 +110,7 @@ void FridgeDisplay_Init(void) {
  Description
   Track ingredient selection and redraw tiles
 ****************************************************************************/
-void FridgeDisplay_SetSelection(uint8_t ingredient) {
+void FridgeDisplay_SetSelection(uint8_t ingredient, const bool purchased[]) {
     if (ingredient >= FRIDGE_NUM_INGREDIENTS || ingredient == selectedIngredient) {
         return;
     }
@@ -128,30 +122,10 @@ void FridgeDisplay_SetSelection(uint8_t ingredient) {
     selectedIngredient = ingredient;
 
     // redraw previously selected ingredient tile so it is no longer highlighted
-    DrawIngredientBorder(previous);
+    DrawIngredientBorder(previous, purchased);
 
     // redraw currently selected ingredient tile so it is highlighted
-    DrawIngredientBorder(selectedIngredient);
-}
-
-/****************************************************************************
- Function
-  FridgeDisplay_SetPurchased
-
- Description
-  Update an ingredient's purchased status and save the quantity
- ****************************************************************************/
-void FridgeDisplay_SetPurchased(uint8_t ingredient, const char *quantityText) {
-    if (ingredient >= FRIDGE_NUM_INGREDIENTS || quantityText == NULL) {
-        return;
-    }
-
-    // set the ingredient as purchased
-    purchased[ingredient] = true;
-
-    // copy the amount into the quantities tracker
-    strncpy(quantities[ingredient], quantityText, QUANTITY_LENGTH);
-    quantities[ingredient][QUANTITY_LENGTH] = '\0';
+    DrawIngredientBorder(selectedIngredient, purchased);
 }
 
 /****************************************************************************
@@ -161,14 +135,14 @@ void FridgeDisplay_SetPurchased(uint8_t ingredient, const char *quantityText) {
  Description
   Draw the ingredient selection screen using the current ingredient states
 ****************************************************************************/
-void FridgeDisplay_ShowIngredients(void) {
+void FridgeDisplay_ShowIngredients(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]) {
     quantityScreenVisible = false;
     choiceScreenVisible = false;
 
     LCD_FillScreen(LCD_FRIDGE, FRIDGE_BG);
 
     for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
-        DrawIngredientTile(i);
+        DrawIngredientTile(i, purchased, quantities);
     }
 }
 
@@ -179,15 +153,14 @@ void FridgeDisplay_ShowIngredients(void) {
  Description
   Quantity selection page
 ****************************************************************************/
-void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint8_t quantity, uint16_t barWidth) {
+void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint16_t quantity, uint16_t barWidth) {
     if (ingredient >= FRIDGE_NUM_INGREDIENTS || unit == NULL) {
         return;
     }
 
-    selectedIngredient = ingredient;
     quantityScreenVisible = true;
     choiceScreenVisible = false;
-    displayedQuantity = 255; // sentiinel value that will force drawing the initial state
+    displayedQuantity = UINT16_MAX; // sentiinel value that will force drawing the initial state
     displayedBarWidth = 0;
 
     // clear screen
@@ -231,7 +204,7 @@ void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint8_t qu
  Description
   Quantity selection update
 ****************************************************************************/
-void FridgeDisplay_UpdateQuantity(uint8_t quantity, uint16_t barWidth) {
+void FridgeDisplay_UpdateQuantity(uint16_t quantity, uint16_t barWidth) {
     // check if we're on the quantity screen
     if (!quantityScreenVisible) {
         return;
@@ -322,7 +295,7 @@ void FridgeDisplay_SetChoice(bool selectContinue) {
  Description
   Draws a different border color based on selection/purchased identity
 ****************************************************************************/
-static void DrawIngredientBorder(uint8_t ingredient) {
+static void DrawIngredientBorder(uint8_t ingredient, const bool purchased[]) {
     // determine location of tile
     uint16_t col = ingredient % 2;
     uint16_t row = ingredient / 2;
@@ -352,7 +325,7 @@ static void DrawIngredientBorder(uint8_t ingredient) {
   Draw the tiles according to the info known about it's selection and if
   it's been bought with the quantity
 ****************************************************************************/
-static void DrawIngredientTile(uint8_t ingredient) {
+static void DrawIngredientTile(uint8_t ingredient, const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]) {
     
     // determine location of tile
     uint16_t col = ingredient % 2;
@@ -392,7 +365,7 @@ static void DrawIngredientTile(uint8_t ingredient) {
  Description
     Convert an integer to text and redraw only the large number region
 ****************************************************************************/
-static void DrawQuantityNumber(uint8_t quantity) {
+static void DrawQuantityNumber(uint16_t quantity) {
     char text[4];
 
     // format the number we want to display

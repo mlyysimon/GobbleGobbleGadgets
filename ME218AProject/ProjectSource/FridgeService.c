@@ -20,6 +20,7 @@
 // Hardware
 #include <xc.h>
 #include <stdint.h>
+#include <stdio.h>
 
 // Event & Services Framework
 #include "ES_Configure.h"
@@ -31,16 +32,57 @@
 #include "../KitchenDisplay.h"
 #include "../FridgeDisplay.h"
 #include "../Joystick_HAL.h"
+#include "../Button_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define MESSAGE_TIME 3500
-#define FRIDGE_NUM_INGREDIENTS 8
+#define QUANTITY_BAR_WIDTH 230
+#define QUANTITY_UPDATE_TIME 50
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
 static uint8_t MyPriority;
 static FridgeState_t CurrentState;
-static uint8_t selectedIngredient;
+static uint8_t selectedIngredient; // user selection
+static uint16_t currentQuantity;
+static bool purchased[FRIDGE_NUM_INGREDIENTS];
+static char quantities[FRIDGE_NUM_INGREDIENTS][QUANTITY_LENGTH + 1];
+
+static const char *const IngredientUnits[FRIDGE_NUM_INGREDIENTS] = {
+    "grams",        // pumpkin
+    "grams",        // sweet potato
+    "tbsp",         // butter
+    "florets",      // broccoli
+    "turkeys",      // turkey
+    "grams",        // flour
+    "eggs",         // eggs
+    "fl oz"        // milk
+};
+
+static const uint16_t maxQuantities[FRIDGE_NUM_INGREDIENTS] = {
+    600,       // pumpkin
+    600,       // sweet potato
+    12,         // butter
+    20,         // broccoli
+    5,          // turkey
+    500,        // flour
+    12,         // eggs
+    32        // milk
+};
+
+static const uint8_t quantitySteps[FRIDGE_NUM_INGREDIENTS] = {
+    10,  // pumpkin (grams)
+    10,  // sweet potato (grams)
+    1,   // butter (tbsp)
+    1,   // broccoli (florets)
+    1,   // turkey (turkeys)
+    10,  // flour (grams)
+    1,   // eggs
+    1    // milk (fl oz)
+};
+
+// Private Function Prototypes
+static uint16_t GetJoystickQuantity(uint16_t adc);
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -105,6 +147,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
     if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == FRIDGE_INACTIVE) {
         CurrentState = FRIDGE_INACTIVE;
         ES_Timer_StopTimer(F_MESSAGE_TIMER);
+        ES_Timer_StopTimer(F_QUANTITY_TIMER);
         LCD_FillScreen(LCD_FRIDGE, 0x0000);
     }
 
@@ -113,9 +156,22 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
             switch (ThisEvent.EventType) {
 
                 case ES_MOVE_STATE:
+
+                    // from main game state, ready to start fridge
                     if (ThisEvent.EventParam == FRIDGE_WAIT_OPEN) {
+                        
+                        // Reset purchase data for new game
+                        for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
+                            purchased[i] = false;
+                            quantities[i][0] = '\0';
+                        }
+
+                        // Reset first ingredient for new game
+                        selectedIngredient = FRIDGE_PUMPKIN;
+
+                        // Move to next state
                         CurrentState = FRIDGE_WAIT_OPEN;
-                        FridgeDisplay_Init();
+                        FridgeDisplay_Init(purchased, quantities);
                         DB_printf("Fridge entered WAIT_OPEN state\r\n");
                     }
                     break;
@@ -129,9 +185,12 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_WAIT_OPEN:
             switch (ThisEvent.EventType) {
 
+                // User opens fridge
                 case ES_NEW_KEY:
                     if (ThisEvent.EventParam == 'o') {
                         DB_printf("Opening fridge\r\n");
+
+                        // move to next state
                         CurrentState = FRIDGE_SELECT_INGREDIENT;
                     }
 
@@ -144,18 +203,24 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_SELECT_INGREDIENT:
             switch (ThisEvent.EventType) {
 
+                // User attempts to close the fridge
                 case ES_NEW_KEY:
                     if (ThisEvent.EventParam == 'c') {
                         DB_printf("Closing fridge\r\n");
+
+                        // display a warning message on the kitchen display, set a message timer
                         KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
                         ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     }
                     break;
 
+                // User is moving joystick to select ingredients
                 case ES_JOYSTICK: {
 
+                    // track ingredient they're currently on
                     uint8_t nextIngredient = selectedIngredient;
 
+                    // based on joystick deflection, change selected ingredient
                     switch (ThisEvent.EventParam) {
                         case JOY_UP:
                             if (selectedIngredient >= 2) {
@@ -170,7 +235,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                             break;
                         
                         case JOY_DOWN:
-                            if (selectedIngredient <= FRIDGE_NUM_INGREDIENTS - 2) {
+                            if (selectedIngredient < FRIDGE_NUM_INGREDIENTS - 2) {
                                 nextIngredient += 2;
                             }
                             break;
@@ -185,15 +250,37 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                             break;
                     }
                     
+                    // if the joystick was moved, make the new ingredient the selected ingredient and display highlighted border
                     if (nextIngredient != selectedIngredient) {
                         selectedIngredient = nextIngredient;
-                        FridgeDisplay_SetSelection(selectedIngredient);
+                        FridgeDisplay_SetSelection(selectedIngredient, purchased);
                     }
                 }
                     break;
-                    
+            
+                case ES_BUTTON: {
+
+                    // User selects this ingredient
+                    if (ThisEvent.EventParam == BUTTON_ACTION) {
+                        // Get the current joystick state
+                        uint16_t adc = Joystick_ReadX();
+
+                        // calculate the quantity and the bar fill amount according to the state  
+                        currentQuantity = GetJoystickQuantity(adc);
+                        uint16_t barWidth = ((uint32_t)adc * QUANTITY_BAR_WIDTH) / 1023;
+
+                        // move to quantity selection state and show new screen
+                        CurrentState = FRIDGE_SELECT_QUANTITY;
+                        FridgeDisplay_ShowQuantity(selectedIngredient,IngredientUnits[selectedIngredient], currentQuantity, barWidth);
+
+                        // start a timer to keep updating quantity from joystick movement
+                        ES_Timer_InitTimer(F_QUANTITY_TIMER, QUANTITY_UPDATE_TIME);
+                    }
+                }
+                    break;
                 
                 case ES_TIMEOUT:
+                    // if a warning message was sent, return to fridge bitmap when done reading
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
                     }
@@ -207,18 +294,54 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_SELECT_QUANTITY:
             switch (ThisEvent.EventType) {
 
+                // User attempts to close the fridge
                 case ES_NEW_KEY:
                     if (ThisEvent.EventParam == 'c') {
                         DB_printf("Closing fridge\r\n");
+
+                        // Display a warning message in the kitchen display and set a timer for reading the message
                         KitchenDisplay_ShowMessage("You haven't chosen the amount, yet! Do you think these decisions happen automatically?");
                         ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     }
                     break;
                 
                 case ES_TIMEOUT:
-                    if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
+                    // Check joystick position
+                    if (ThisEvent.EventParam == F_QUANTITY_TIMER) {
+                        // Read current joystick position
+                        uint16_t adc = Joystick_ReadX();
+
+                        // Calculate quantity and bar width
+                        currentQuantity = GetJoystickQuantity(adc);
+                        uint16_t barWidth = ((uint32_t)adc * QUANTITY_BAR_WIDTH) / 1023;
+
+                        // Update only changed regions of the screen
+                        FridgeDisplay_UpdateQuantity(currentQuantity, barWidth);
+
+                        // Restart timer for next update
+                        ES_Timer_InitTimer(F_QUANTITY_TIMER, QUANTITY_UPDATE_TIME);
+
+                    // if door was closed and a message sent, go back to showing fridge icon
+                    } else if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
                     }
+                    break;
+
+                case ES_BUTTON: {
+                    // user confirmed amount they wanted
+                    if (ThisEvent.EventParam == BUTTON_ACTION) {
+                        // stop checking for quantity updates
+                        ES_Timer_StopTimer(F_QUANTITY_TIMER);
+                        
+                        // Save purchased ingredients
+                        purchased[selectedIngredient] = true;
+                        snprintf(quantities[selectedIngredient], sizeof(quantities[selectedIngredient]), "%u %s", (unsigned int)currentQuantity, IngredientUnits[selectedIngredient]);
+                        
+                        // Move to Fridge choice state and screen
+                        CurrentState = FRIDGE_CHOICE;
+                        FridgeDisplay_ShowChoice();
+                    }
+                }
                     break;
 
                 default:
@@ -264,6 +387,35 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         }
 
     return ReturnEvent;
+}
+
+// Private Helpers
+
+/****************************************************************************
+ Function
+  GetJoystickQuantity
+
+ Description
+  Convert adc readings to quantity
+****************************************************************************/
+static uint16_t GetJoystickQuantity(uint16_t adc) {
+
+    // look up the max and increment values for the current selected ingredient
+    uint16_t maxQuantity = maxQuantities[selectedIngredient];
+    uint16_t step = quantitySteps[selectedIngredient];
+
+    if (adc > 1023) {
+        adc = 1023;
+    }
+
+    // calculate number of possible increments
+    uint16_t numSteps = maxQuantity / step;
+
+    // map ADC to a step index, rounding to nearest
+    uint16_t selectedStep = ((uint32_t) adc * numSteps + 511) / 1023;
+
+    // return the quantity value
+    return selectedStep * step;
 }
 
 /*------------------------------ End of file ------------------------------*/

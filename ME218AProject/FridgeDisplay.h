@@ -8,6 +8,12 @@
 #ifndef FRIDGEDISPLAY_H
 #define FRIDGEDISPLAY_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
+#define QUANTITY_LENGTH 15
+#define FRIDGE_NUM_INGREDIENTS 8
+
 typedef enum {
     FRIDGE_PUMPKIN,
     FRIDGE_SWEET_POTATO,
@@ -27,7 +33,7 @@ typedef enum {
   Initial fridge display showing all ingredients with selection on top left
   and no purchased ingredients
 ****************************************************************************/
-void FridgeDisplay_Init(void);
+void FridgeDisplay_Init(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
 
 /****************************************************************************
  Function
@@ -36,16 +42,7 @@ void FridgeDisplay_Init(void);
  Description
   Track ingredient selection and redraw tiles
 ****************************************************************************/
-void FridgeDisplay_SetSelection(uint8_t ingredient);
-
-/****************************************************************************
- Function
-  FridgeDisplay_SetPurchased
-
- Description
-  Update an ingredient's purchased status and save the quantity
- ****************************************************************************/
-void FridgeDisplay_SetPurchased(uint8_t ingredient, const char *quantityText);
+void FridgeDisplay_SetSelection(uint8_t ingredient, const bool purchased[]);
 
 /****************************************************************************
  Function
@@ -54,7 +51,7 @@ void FridgeDisplay_SetPurchased(uint8_t ingredient, const char *quantityText);
  Description
   Draw the ingredient selection screen using the current ingredient states
 ****************************************************************************/
-void FridgeDisplay_ShowIngredients(void);
+void FridgeDisplay_ShowIngredients(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
 
 /****************************************************************************
  Function
@@ -63,7 +60,7 @@ void FridgeDisplay_ShowIngredients(void);
  Description
   Quantity selection page
 ****************************************************************************/
-void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint8_t quantity, uint16_t barWidth);
+void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint16_t quantity, uint16_t barWidth);
 
 /****************************************************************************
  Function
@@ -72,7 +69,7 @@ void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint8_t qu
  Description
   Quantity selection update
 ****************************************************************************/
-void FridgeDisplay_UpdateQuantity(uint8_t quantity, uint16_t barWidth);
+void FridgeDisplay_UpdateQuantity(uint16_t quantity, uint16_t barWidth);
 
 /****************************************************************************
  Function
