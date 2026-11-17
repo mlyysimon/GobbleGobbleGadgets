@@ -33,7 +33,7 @@
 /****************************************************************************/
 // This macro determines that nuber of services that are *actually* used in
 // a particular application. It will vary in value from 1 to MAX_NUM_SERVICES
-#define NUM_SERVICES 5
+#define NUM_SERVICES 6
 
 /****************************************************************************/
 // These are the definitions for Service 0, the lowest priority service.
@@ -109,11 +109,11 @@
 // These are the definitions for Service 5
 #if NUM_SERVICES > 5
 // the header file with the public function prototypes
-#define SERV_5_HEADER "TestHarnessService5.h"
+#define SERV_5_HEADER "GameService.h"
 // the name of the Init function
-#define SERV_5_INIT InitTestHarnessService5
+#define SERV_5_INIT InitGameService
 // the name of the run function
-#define SERV_5_RUN RunTestHarnessService5
+#define SERV_5_RUN RunGameService
 // How big should this services Queue be?
 #define SERV_5_QUEUE_SIZE 3
 #endif
@@ -263,6 +263,7 @@ typedef enum
   ES_LOCK,
   ES_UNLOCK,
   ES_BUTTON,                /* signals a button press */
+  ES_GAME_RESET,
   ES_MIXER_DONE,              /* signals that the mixer has finished spinning */
   ES_OVEN_RESULT,             /* signals the result of the oven cooking process */
   ES_ENTRY,                 /* used as example in HSMTemplate, adding here for successful CMake */
@@ -321,8 +322,8 @@ typedef enum
 #define TIMER7_RESP_FUNC TIMER_UNUSED
 #define TIMER8_RESP_FUNC TIMER_UNUSED
 #define TIMER9_RESP_FUNC TIMER_UNUSED
-#define TIMER10_RESP_FUNC TIMER_UNUSED
-#define TIMER11_RESP_FUNC TIMER_UNUSED
+#define TIMER10_RESP_FUNC PostGameService
+#define TIMER11_RESP_FUNC PostGameService
 #define TIMER12_RESP_FUNC PostOvenService
 #define TIMER13_RESP_FUNC TIMER_UNUSED
 #define TIMER14_RESP_FUNC PostMixerService

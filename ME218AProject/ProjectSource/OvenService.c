@@ -14,6 +14,7 @@
 #include "OvenService.h"
 #include "Button_HAL.h"
 #include "Result.h"
+#include "GameService.h"
 
 #define OVEN_TIMER 12
 #define BAKE_TIME 3000u // 3 seconds for testing
@@ -83,19 +84,23 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
             DB_printf("Yellow state\r\n");
             break;
           case Yellow:
+            ES_Timer_StopTimer(OVEN_TIMER);
             CurrentState = Idle;
             ResultEvent.EventParam = RESULT_YELLOW;
-            PostResultService(ResultEvent);
+            DB_printf("Oven: stopped, posting result\r\n");
+            PostGameService(ResultEvent);
             break;
           case Green:
+            ES_Timer_StopTimer(OVEN_TIMER);
             CurrentState = Idle;
             ResultEvent.EventParam = RESULT_GREEN;
-            PostResultService(ResultEvent);
+            PostGameService(ResultEvent);
             break;
           case Red:
+            ES_Timer_StopTimer(OVEN_TIMER);
             CurrentState = Idle;
             ResultEvent.EventParam = RESULT_RED;
-            PostResultService(ResultEvent);
+            PostGameService(ResultEvent);
             break;
           default:
             break;
@@ -123,12 +128,19 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
           case Red:
             CurrentState = Idle;
             ResultEvent.EventParam = RESULT_RED;
-            PostResultService(ResultEvent);
+            PostGameService(ResultEvent);
             break;
           default:
             break;
         }
       }
+    }
+    break;
+
+    case ES_GAME_RESET:
+    {
+      ES_Timer_StopTimer(OVEN_TIMER);
+      CurrentState = Idle;
     }
     break;
 

@@ -16,6 +16,8 @@
 #include "dbprintf.h"
 #include "Button_HAL.h"
 #include "OvenService.h"
+#include "Result.h"
+#include "GameService.h"
 
 
 
@@ -104,13 +106,13 @@ ES_Event_t RunResultService(ES_Event_t ThisEvent)
         {
             switch (ThisEvent.EventParam)
             {
-                case OVEN_YELLOW:
+                case RESULT_YELLOW:
                     DB_printf("Oven result: Undercooked\r\n");
                     break;
-                case OVEN_GREEN:
+                case RESULT_GREEN:
                     DB_printf("Oven result: Perfectly cooked\r\n");
                     break;
-                case OVEN_RED:
+                case RESULT_RED:
                     DB_printf("Oven result: Burned\r\n");
                     break;
             }            

@@ -17,6 +17,7 @@
 #include "Button_HAL.h"
 #include "MixerService.h"
 #include "OvenService.h"
+#include "GameService.h"
 
 /*
 event: ES_BUTTON
@@ -112,22 +113,22 @@ ES_Event_t RunButtonService(ES_Event_t ThisEvent)
       {
         case BTN_START:
           {
-            DB_printf("Button pressed: %d\r\n", ThisEvent.EventParam);
+            PostGameService(ThisEvent);
           }
           break;
         case BTN_RESET:
           {
-            DB_printf("Button pressed: %d\r\n", ThisEvent.EventParam);
+            PostGameService(ThisEvent);
           }
         break;
         case BTN_MIXER:
           {
-            PostMixerService(ThisEvent); // Post the event to MixerService
+            PostGameService(ThisEvent); // Post the event to MixerService
           }
           break;
         case BTN_OVEN:
           {
-            PostOvenService(ThisEvent); // Post the event to OvenService
+            PostGameService(ThisEvent); // Post the event to OvenService
           }
           break;
         default:

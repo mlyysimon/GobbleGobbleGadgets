@@ -22,6 +22,7 @@
 #include "MixerService.h"
 #include "Button_HAL.h"
 #include "PWM_PIC32.h"
+#include "GameService.h"
 
 
 #define SERVO_BUTTON     BTN_MIXER  // button that triggers the servo to move
@@ -32,7 +33,6 @@
 #define MIXER_CHANNEL   1         // OC1
 #define MIXER_PIN       PWM_RPB3  // RB3 is a legal OC1 pin
 
-#define MIXER_TIMER 14
 
 
 typedef enum {
@@ -90,6 +90,13 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent)
   ES_Event_t ReturnEvent;
   ReturnEvent.EventType = ES_NO_EVENT;
 
+  if (ThisEvent.EventType == ES_GAME_RESET) {
+    Servo_SetPulseWidth(STOP_US);          // stop the motor
+    ES_Timer_StopTimer(MIXER_TIMER);
+    CurrentState = Idle;
+    return ReturnEvent;
+  }
+
   switch (CurrentState)
   {
     case Idle:
@@ -109,6 +116,7 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent)
         Servo_SetPulseWidth(STOP_US);
         CurrentState = Idle;
         DB_printf("Servo: stopped\r\n");
+        PostGameService(ThisEvent);
       }
       break;
   }
