@@ -84,17 +84,17 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
             break;
           case Yellow:
             CurrentState = Idle;
-            ResultEvent.EventParam = OVEN_YELLOW;
+            ResultEvent.EventParam = RESULT_YELLOW;
             PostResultService(ResultEvent);
             break;
           case Green:
             CurrentState = Idle;
-            ResultEvent.EventParam = OVEN_GREEN;
+            ResultEvent.EventParam = RESULT_GREEN;
             PostResultService(ResultEvent);
             break;
           case Red:
             CurrentState = Idle;
-            ResultEvent.EventParam = OVEN_RED;
+            ResultEvent.EventParam = RESULT_RED;
             PostResultService(ResultEvent);
             break;
           default:
@@ -122,7 +122,7 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent)
             break;
           case Red:
             CurrentState = Idle;
-            ResultEvent.EventParam = OVEN_RED;
+            ResultEvent.EventParam = RESULT_RED;
             PostResultService(ResultEvent);
             break;
           default:

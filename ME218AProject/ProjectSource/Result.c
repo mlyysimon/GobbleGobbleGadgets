@@ -17,10 +17,6 @@
 #include "Button_HAL.h"
 #include "OvenService.h"
 
-/*
-event: ES_BUTTON
-variable: MyPriority
-*/
 
 
 /*---------------------------- Module Variables ---------------------------*/

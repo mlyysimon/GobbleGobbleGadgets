@@ -6,7 +6,7 @@
 #include "ES_Events.h"
 
 typedef enum {
-    OVEN_YELLOW, OVEN_GREEN, OVEN_RED
+    RESULT_YELLOW, RESULT_GREEN, RESULT_RED
 } OvenResult_t;
  
  
