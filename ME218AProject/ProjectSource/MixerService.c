@@ -1,4 +1,4 @@
-#if 0
+
 
 /****************************************************************************
  Module
@@ -27,7 +27,7 @@
 
 #define SERVO_BUTTON     BTN_MIXER  // button that triggers the servo to move
 #define SPIN_TIME     5000u          // how long the servo moves
-#define SPIN_US       2000u         // pulse width for full speed
+#define SPIN_US       3000u         // pulse width for full speed
 #define STOP_US       1500u         // pulse width for stop
 
 #define MIXER_CHANNEL   1         // OC1
@@ -116,7 +116,7 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent)
   return ReturnEvent;
 }
 
-#endif
+#if 0
 
 
 /****************************************************************************
@@ -245,3 +245,5 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent)
 
   return ReturnEvent;
 }
+
+#endif
