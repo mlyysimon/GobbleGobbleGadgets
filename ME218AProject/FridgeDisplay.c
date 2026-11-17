@@ -84,6 +84,7 @@ static void DrawIngredientBorder(uint8_t ingredient, const bool purchased[]);
 static void DrawIngredientTile(uint8_t ingredient, const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
 static void DrawQuantityNumber(uint16_t quantity);
 static void DrawChoiceOption(bool isContinue);
+static void DrawChoiceBorder(bool isContinue);
 
 // Module Functions
 /****************************************************************************
@@ -242,8 +243,6 @@ void FridgeDisplay_UpdateQuantity(uint16_t quantity, uint16_t barWidth) {
   Display Continue and Finish options
 ****************************************************************************/
 void FridgeDisplay_ShowChoice(void) {
-
-    // Initialize choice screen
     quantityScreenVisible = false;
     choiceScreenVisible = true;
     continueSelected = false;
@@ -282,8 +281,24 @@ void FridgeDisplay_SetChoice(bool selectContinue) {
     continueSelected = selectContinue;
 
     // Redraw both options
-    DrawChoiceOption(true);
-    DrawChoiceOption(false);
+    DrawChoiceBorder(true);
+    DrawChoiceBorder(false);
+}
+
+/****************************************************************************
+ Function
+  FridgeDisplay_CloseDoor
+
+ Description
+  Clear screen and display bitmap for user to close door
+****************************************************************************/
+void FridgeDisplay_CloseDoor(void) {
+
+    // Clear screen
+    LCD_FillScreen(LCD_FRIDGE, FRIDGE_BG);
+
+    // Display fridge closed bitmap
+    LCD_DrawBitmap(LCD_FRIDGE, 110, 190, Bitmap_Get(BITMAP_FRIDGE_CLOSE), FRIDGE_BG);
 }
 
 // Private Functions
@@ -407,7 +422,7 @@ static void DrawChoiceOption(bool isContinue) {
     bool highlighted = (isContinue == continueSelected);
 
     // Determine colors
-    uint16_t fill = highlighted ? FRIDGE_TILE_SEL : FRIDGE_TILE_BG;
+    uint16_t fill = FRIDGE_TILE_BG;
     uint16_t outline = highlighted ? FRIDGE_SELECTED : FRIDGE_BORDER;
 
     // Draw the option with a 3-pixel border
@@ -419,4 +434,30 @@ static void DrawChoiceOption(bool isContinue) {
 
     LCD_DrawText(LCD_FRIDGE, CHOICE_X0 + 5, y0 + 30, CHOICE_X1 - 5, y0 + 50, title, FRIDGE_TEXT, fill, 2, LCD_ALIGN_CENTER);
     LCD_DrawText(LCD_FRIDGE, CHOICE_X0 + 5, y0 + 55, CHOICE_X1 - 5, y0 + 70, "Ingredients", FRIDGE_TEXT, fill, 1, LCD_ALIGN_CENTER);
+}
+
+/****************************************************************************
+ Function
+  DrawChoiceBorder
+
+ Description
+  Draws a different border color based on selection/purchased identity
+****************************************************************************/
+static void DrawChoiceBorder(bool isContinue) {
+    // determine location based on which option was selected
+    uint16_t y0 = isContinue ? CHOICE_CONT_Y0 : CHOICE_FIN_Y0;
+    uint16_t y1 = isContinue ? CHOICE_CONT_Y1 : CHOICE_FIN_Y1;
+
+
+    // determine border color
+    uint16_t outline = isContinue == continueSelected ? FRIDGE_SELECTED : FRIDGE_BORDER;
+
+    // top border
+    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y0, CHOICE_X1, y0 + 2, outline);
+    // bottom border
+    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y1 - 2, CHOICE_X1, y1, outline);
+    // left border
+    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y0 + 3, CHOICE_X0 + 2, y1 - 3, outline);
+    // right border
+    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X1 - 2, y0 + 3, CHOICE_X1, y1 - 3, outline);
 }

@@ -32,8 +32,8 @@
 #include "../FridgeDisplay.h"
 
 /*----------------------------- Module Defines ----------------------------*/
-#define INACTIVE_TIME 3000 // 20 seconds
-#define MESSAGE_TIME 1500 // 3.5 seconds
+#define INACTIVE_TIME 20000 // 20 seconds
+#define MESSAGE_TIME 3500 // 3.5 seconds
 #define NUM_INTRO_MESSAGES 4
 
 /*---------------------------- Module Variables ---------------------------*/
@@ -41,6 +41,7 @@
 static uint8_t MyPriority;
 static GameState_t CurrentState;
 static uint8_t introIndex;
+static uint8_t fridgeScore;
 
 static const char *IntroMessages[NUM_INTRO_MESSAGES] = {
     "Ahh.. Gorbon Gabsey sent me a new chef? Good gravy... Well, let's see what you can do!",
@@ -70,6 +71,7 @@ bool InitGameService(uint8_t Priority) {
   MyPriority = Priority;
   CurrentState = GAME_INIT;
   introIndex = 0;
+  fridgeScore = 0;
 
   clrScrn();
   DB_printf( "\rGame Initialization!\r\n");
@@ -112,7 +114,8 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     bool enteringReset = false;
 
     // every user input during the game will refresh the inactivity timer
-    if ((ThisEvent.EventType == ES_BUTTON || ThisEvent.EventType == ES_JOYSTICK) && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+    if ((ThisEvent.EventType == ES_BUTTON || ThisEvent.EventType == ES_JOYSTICK || ThisEvent.EventType == ES_USER_ACTIVITY) 
+        && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
         ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
     }
 
@@ -130,11 +133,12 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
         enteringReset = true;
         KitchenDisplay_ShowMessage("Well, that was a hot mess...Let's give it another shot!");
         ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
-        ES_Timer_StopTimer(INACTIVITY_TIMER);
     }
 
     // after getting command to reset immediately post to sub-state machines to return to inactive state
     if (enteringReset) {
+        ES_Timer_StopTimer(INACTIVITY_TIMER);
+
         ES_Event_t ResetEvent;
         ResetEvent.EventType = ES_MOVE_STATE;
         ResetEvent.EventParam = 0;
@@ -207,6 +211,19 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     case GAME_FRIDGE:
         switch (ThisEvent.EventType) {
 
+            case ES_SCORE:
+                fridgeScore = ThisEvent.EventParam;
+                DB_printf("\rFridge Score: %d\r\n", fridgeScore);
+            break;
+
+            case ES_MOVE_STATE:
+                if (ThisEvent.EventParam == GAME_MIXER) {
+                    CurrentState = GAME_MIXER;
+                    KitchenDisplay_PhaseTracker(GAME_MIXER);
+                    ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
+                }
+            break;
+
             default:
                 break;
         }
@@ -245,6 +262,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
         // reset all parameters here
         introIndex = 0;
+        fridgeScore = 0;
 
         switch (ThisEvent.EventType) {
 

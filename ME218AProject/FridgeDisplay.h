@@ -89,4 +89,13 @@ void FridgeDisplay_ShowChoice(void);
  ****************************************************************************/
 void FridgeDisplay_SetChoice(bool continueSelected);
 
+/****************************************************************************
+ Function
+  FridgeDisplay_CloseDoor
+
+ Description
+  Clear screen and display bitmap for user to close door
+****************************************************************************/
+void FridgeDisplay_CloseDoor(void);
+
 #endif /* FRIDGEDISPLAY_H */

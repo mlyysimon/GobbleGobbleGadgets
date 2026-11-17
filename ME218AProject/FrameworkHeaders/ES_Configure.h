@@ -262,7 +262,9 @@ typedef enum
   ES_NEW_KEY,               /* signals a new key received from terminal */
   ES_BUTTON,
   ES_JOYSTICK,
-  ES_MOVE_STATE
+  ES_MOVE_STATE,
+  ES_USER_ACTIVITY,
+  ES_SCORE
 }ES_EventType_t;
 
 /****************************************************************************/
