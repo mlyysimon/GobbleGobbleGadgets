@@ -45,7 +45,6 @@ static void Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWi
 static void Kitchen_DrawBubbleTail(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t fillColor, uint16_t borderColor, 
                                 uint8_t thickness);
 static void KitchenDisplay_DrawCheckeredBorder(void);
-static void drawButton(uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t buttonColor, uint16_t backgroundColor);
 
 /****************************************************************************
  Function
@@ -67,7 +66,7 @@ void WelcomeScreen(void) {
     LCD_FillRectangle(LCD_KITCHEN, 30, 180, KITCHEN_WIDTH - 30, 182, BORDER_CONTRAST);
     LCD_DrawBitmap(LCD_KITCHEN, 224, 165, Bitmap_Get(BITMAP_CHEF_HAT), KITCHEN_BG_COLOR);
     LCD_DrawText(LCD_KITCHEN, 0, 210, KITCHEN_WIDTH - 1, KITCHEN_HEIGHT - 2 * BORDER_SQUARE_SIZE - 5, "Press START\nto begin!", SPEECH_OUTLINE, KITCHEN_BG_COLOR, 3, LCD_ALIGN_CENTER);
-    drawButton(445, 265, 15, SPEECH_OUTLINE, KITCHEN_BG_COLOR);
+    drawButton(LCD_KITCHEN, 445, 265, 15, SPEECH_OUTLINE, KITCHEN_BG_COLOR);
 }
 
 /****************************************************************************
@@ -215,18 +214,5 @@ static void KitchenDisplay_DrawCheckeredBorder(void) {
     // Horizontal lines marking the end of the border
     LCD_FillRectangle(LCD_KITCHEN, 0, 2 * BORDER_SQUARE_SIZE, KITCHEN_WIDTH - 1, 2 * BORDER_SQUARE_SIZE + 3, BORDER_CONTRAST);
     LCD_FillRectangle(LCD_KITCHEN, 0, KITCHEN_HEIGHT - 2 * BORDER_SQUARE_SIZE - 4, KITCHEN_WIDTH - 1, KITCHEN_HEIGHT - 2 * BORDER_SQUARE_SIZE - 1, BORDER_CONTRAST);
-}
-
-/****************************************************************************
- Function
-  drawButton
-
- Description
-  Draw a button
-****************************************************************************/
-static void drawButton(uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t buttonColor, uint16_t backgroundColor) {
-    LCD_DrawCircle(LCD_KITCHEN, centerX, centerY, radius, buttonColor, true);
-    LCD_DrawCircle(LCD_KITCHEN, centerX, centerY, radius - 3, backgroundColor, false);
-    LCD_DrawCircle(LCD_KITCHEN, centerX, centerY, radius - 6, buttonColor, true);
 }
 

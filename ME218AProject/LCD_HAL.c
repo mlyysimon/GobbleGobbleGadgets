@@ -578,6 +578,19 @@ bool LCD_DrawCircle(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t cente
     return returnVal;
 }
 
+/****************************************************************************
+ Function
+  drawButton
+
+ Description
+  Draw a button
+****************************************************************************/
+void drawButton(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t buttonColor, uint16_t backgroundColor) {
+    LCD_DrawCircle(WhichDisplay, centerX, centerY, radius, buttonColor, true);
+    LCD_DrawCircle(WhichDisplay, centerX, centerY, radius - 3, backgroundColor, false);
+    LCD_DrawCircle(WhichDisplay, centerX, centerY, radius - 6, buttonColor, true);
+}
+
 /**************************** Private Helpers ******************************/
 
 /****************************************************************************

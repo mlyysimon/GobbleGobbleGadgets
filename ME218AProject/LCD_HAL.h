@@ -154,4 +154,13 @@ void LCD_Blackout(LCD_Display_t WhichDisplay);
 ****************************************************************************/
 bool LCD_DrawCircle(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t color, bool filled);
 
+/****************************************************************************
+ Function
+  drawButton
+
+ Description
+  Draw a button
+****************************************************************************/
+void drawButton(LCD_Display_t WhichDisplay, uint16_t centerX, uint16_t centerY, uint16_t radius, uint16_t buttonColor, uint16_t backgroundColor);
+
 #endif	/* LCD_HAL_H */

@@ -19,6 +19,7 @@
 
 // Hardware
 #include <xc.h>
+#include <stdint.h>
 
 // Event & Services Framework
 #include "ES_Configure.h"
@@ -29,14 +30,17 @@
 #include "../LCD_HAL.h"
 #include "../KitchenDisplay.h"
 #include "../FridgeDisplay.h"
+#include "../Joystick_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define MESSAGE_TIME 3500
+#define FRIDGE_NUM_INGREDIENTS 8
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
 static uint8_t MyPriority;
 static FridgeState_t CurrentState;
+static uint8_t selectedIngredient;
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -56,6 +60,7 @@ static FridgeState_t CurrentState;
 bool InitFridgeService(uint8_t Priority) {
   MyPriority = Priority;
   CurrentState = FRIDGE_INACTIVE;
+  selectedIngredient = FRIDGE_PUMPKIN;
 
   DB_printf( "Fridge Initialized!\r\n");
 
@@ -146,6 +151,47 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                         ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     }
                     break;
+
+                case ES_JOYSTICK: {
+
+                    uint8_t nextIngredient = selectedIngredient;
+
+                    switch (ThisEvent.EventParam) {
+                        case JOY_UP:
+                            if (selectedIngredient >= 2) {
+                                nextIngredient -= 2;
+                            }
+                            break;
+
+                        case JOY_LEFT:
+                            if (selectedIngredient % 2 == 1) {
+                                nextIngredient--;
+                            }
+                            break;
+                        
+                        case JOY_DOWN:
+                            if (selectedIngredient <= FRIDGE_NUM_INGREDIENTS - 2) {
+                                nextIngredient += 2;
+                            }
+                            break;
+
+                        case JOY_RIGHT:
+                            if (selectedIngredient % 2 == 0) {
+                                nextIngredient++;
+                            }
+                            break;
+
+                        default:
+                            break;
+                    }
+                    
+                    if (nextIngredient != selectedIngredient) {
+                        selectedIngredient = nextIngredient;
+                        FridgeDisplay_SetSelection(selectedIngredient);
+                    }
+                }
+                    break;
+                    
                 
                 case ES_TIMEOUT:
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {

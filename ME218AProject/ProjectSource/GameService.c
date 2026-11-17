@@ -29,10 +29,11 @@
 #include "../LCD_HAL.h"
 #include "../KitchenDisplay.h"
 #include "../Button_HAL.h"
+#include "../FridgeDisplay.h"
 
 /*----------------------------- Module Defines ----------------------------*/
-#define INACTIVE_TIME 20000 // 20 seconds
-#define MESSAGE_TIME 1000 // 4 seconds
+#define INACTIVE_TIME 3000 // 20 seconds
+#define MESSAGE_TIME 1500 // 3.5 seconds
 #define NUM_INTRO_MESSAGES 4
 
 /*---------------------------- Module Variables ---------------------------*/
@@ -111,7 +112,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     bool enteringReset = false;
 
     // every user input during the game will refresh the inactivity timer
-    if (ThisEvent.EventType == ES_BUTTON && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+    if ((ThisEvent.EventType == ES_BUTTON || ThisEvent.EventType == ES_JOYSTICK) && (CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
         ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
     }
 

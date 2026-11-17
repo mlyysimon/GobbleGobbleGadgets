@@ -23,5 +23,6 @@
 
 bool Check4Keystroke(void);
 bool CheckButton(void);
+bool CheckJoystick(void);
 
 #endif /* EventCheckers_H */

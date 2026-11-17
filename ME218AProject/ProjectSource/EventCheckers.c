@@ -19,6 +19,7 @@
  08/06/13 13:36 jec     initial version
 ****************************************************************************/
 
+#include <stdlib.h>
 // this will pull in the symbolic definitions for events, which we will want
 // to post in response to detecting events
 #include "ES_Configure.h"
@@ -41,9 +42,13 @@
 #include "EventCheckers.h"
 
 #include "../Button_HAL.h"
+#include "../Joystick_HAL.h"
 
 // Module Defines
 #define NUM_BUTTONS 4
+#define JOY_ADC_CENTER 512
+#define JOYSTICK_THRESHOLD 200
+#define JOYSTICK_RELEASE_THRESHOLD 100
 
 /****************************************************************************
  Function
@@ -83,9 +88,11 @@ bool CheckButton(void) {
     bool currentButtonState[NUM_BUTTONS] = {};
     bool EventDetected = false;
 
+    // loop through all buttons
     for (uint8_t button = 0; button < NUM_BUTTONS; button++) {
-      currentButtonState[button] = Button_IsPressed(button);
+      currentButtonState[button] = Button_IsPressed(button); // check if pressed
 
+      // if going from up to down, post and event
       if (currentButtonState[button] && !lastButtonState[button]) {
         ES_Event_t ThisEvent;
         ThisEvent.EventType = ES_BUTTON;
@@ -93,10 +100,63 @@ bool CheckButton(void) {
         EventDetected = ES_PostAll(ThisEvent);
       }
 
+      // remember state
       lastButtonState[button] = currentButtonState[button];
     }
 
     return EventDetected;
+}
+
+bool CheckJoystick(void) {
+
+  // ready to detect a new movement? (at center)
+  static bool joystickReady = true;
+
+  // read x and y values of joystick
+  int16_t x = Joystick_ReadX();
+  int16_t y = Joystick_ReadY();
+
+  // calculate distance from center
+  int16_t dx = x - JOY_ADC_CENTER;
+  int16_t dy = y - JOY_ADC_CENTER;
+
+  // tracker for joystick direction, starts at center
+  JoystickDirection_t currentDirection = JOY_CENTER;
+
+  // tracker for new event created
+  bool EventDetected = false;
+
+  // prioritize dominant movement
+  if (abs(dx) > abs(dy)) {
+    if (dx > JOYSTICK_THRESHOLD) {
+      currentDirection = JOY_RIGHT;
+    } else if (dx < -JOYSTICK_THRESHOLD) {
+      currentDirection = JOY_LEFT;
+    }
+  } else {
+    if (dy > JOYSTICK_THRESHOLD) {
+      currentDirection = JOY_DOWN;
+    } else if (dy < -JOYSTICK_THRESHOLD) {
+      currentDirection = JOY_UP;
+    }
+  }
+
+  // set the joystick back to ready if it's close to the center
+  if (abs(dx) < JOYSTICK_RELEASE_THRESHOLD && abs(dy) < JOYSTICK_RELEASE_THRESHOLD) {
+    joystickReady = true;
+  
+  // if the joystick was ready and it moved somewhere, post the event
+  } else if (joystickReady && currentDirection != JOY_CENTER) {
+      ES_Event_t ThisEvent;
+    ThisEvent.EventType = ES_JOYSTICK;
+    ThisEvent.EventParam = currentDirection;
+    EventDetected = ES_PostAll(ThisEvent);
+
+    // joystick not ready until it returns to center
+    joystickReady = false;
+  }
+
+  return EventDetected;
 }
 
 
