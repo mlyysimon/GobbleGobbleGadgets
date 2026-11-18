@@ -38,7 +38,7 @@
 #define STEP_MS          20u            // one update per 20 ms PWM frame
 
 #define TREAT_CHANNEL    2           // OC2
-#define TREAT_PIN        PWM_RPB8      // OC2-legal: RPA1,RPB1,RPB5,RPB8,RPB11
+#define TREAT_PIN        PWM_RPB11      // OC2-legal: RPA1,RPB1,RPB5,RPB8,RPB11
 
 // ES timer numbers; route both to PostTreatService in ES_Configure.h
 #define STEP_TIMER       9
