@@ -33,7 +33,7 @@
 /****************************************************************************/
 // This macro determines that nuber of services that are *actually* used in
 // a particular application. It will vary in value from 1 to MAX_NUM_SERVICES
-#define NUM_SERVICES 2
+#define NUM_SERVICES 5
 
 /****************************************************************************/
 // These are the definitions for Service 0, the lowest priority service.
@@ -83,24 +83,24 @@
 // These are the definitions for Service 3
 #if NUM_SERVICES > 3
 // the header file with the public function prototypes
-#define SERV_3_HEADER "TestHarnessService3.h"
+#define SERV_3_HEADER "OvenService.h"
 // the name of the Init function
-#define SERV_3_INIT InitTestHarnessService3
+#define SERV_3_INIT InitOvenService
 // the name of the run function
-#define SERV_3_RUN RunTestHarnessService3
+#define SERV_3_RUN RunOvenService
 // How big should this services Queue be?
-#define SERV_3_QUEUE_SIZE 3
+#define SERV_3_QUEUE_SIZE 5
 #endif
 
 /****************************************************************************/
 // These are the definitions for Service 4
 #if NUM_SERVICES > 4
 // the header file with the public function prototypes
-#define SERV_4_HEADER "TestHarnessService4.h"
+#define SERV_4_HEADER "TreatService.h"
 // the name of the Init function
-#define SERV_4_INIT InitTestHarnessService4
+#define SERV_4_INIT InitTreatService
 // the name of the run function
-#define SERV_4_RUN RunTestHarnessService4
+#define SERV_4_RUN RunTreatService
 // How big should this services Queue be?
 #define SERV_4_QUEUE_SIZE 3
 #endif
@@ -267,6 +267,7 @@ typedef enum
   ES_SCORE,
   ES_DOOR_OPEN,
   ES_DOOR_CLOSED,
+  ES_TREAT_DISPENSE
 }ES_EventType_t;
 
 /****************************************************************************/
@@ -275,7 +276,7 @@ typedef enum
 // services are on that distribution list.
 #define NUM_DIST_LISTS 1
 #if NUM_DIST_LISTS > 0
-#define DIST_LIST0 PostFridgeService
+#define DIST_LIST0 PostFridgeService, PostMixerService, PostOvenService, PostTreatService
 #endif
 #if NUM_DIST_LISTS > 1
 #define DIST_LIST1 PostTestHarnessService1, PostTestHarnessService1
@@ -314,11 +315,11 @@ typedef enum
 #define TIMER1_RESP_FUNC PostGameService
 #define TIMER2_RESP_FUNC PostFridgeService
 #define TIMER3_RESP_FUNC PostFridgeService
-#define TIMER4_RESP_FUNC TIMER_UNUSED
-#define TIMER5_RESP_FUNC TIMER_UNUSED
-#define TIMER6_RESP_FUNC TIMER_UNUSED
-#define TIMER7_RESP_FUNC TIMER_UNUSED
-#define TIMER8_RESP_FUNC TIMER_UNUSED
+#define TIMER4_RESP_FUNC PostMixerService
+#define TIMER5_RESP_FUNC PostOvenService
+#define TIMER6_RESP_FUNC PostGameService
+#define TIMER7_RESP_FUNC PostTreatService
+#define TIMER8_RESP_FUNC PostTreatService
 #define TIMER9_RESP_FUNC TIMER_UNUSED
 #define TIMER10_RESP_FUNC TIMER_UNUSED
 #define TIMER11_RESP_FUNC TIMER_UNUSED
@@ -338,5 +339,10 @@ typedef enum
 #define MESSAGE_TIMER 1
 #define F_MESSAGE_TIMER 2
 #define F_QUANTITY_TIMER 3
+#define MIXER_TIMER 4
+#define OVEN_TIMER 5
+#define RESULT_TIMER 6
+#define TREAT_STEP_TIMER 7
+#define TREAT_PAUSE_TIMER 8
 
 #endif /* ES_CONFIGURE_H */

@@ -19,6 +19,8 @@
 #include "../Button_HAL.h"
 #include "../LCD_HAL.h"
 #include "../IR_HAL.h"
+#include "../ProjectHeaders/MixerService.h"
+#include "../ProjectHeaders/TreatService.h"
 
 void main(void)
 {
@@ -56,6 +58,10 @@ void main(void)
 
   // IR Initialization
   InitIR();
+
+  Servo_HW_Init();
+
+  Treat_HW_Init();
 
   // now initialize the Events and Services Framework and start it running
   ErrorType = ES_Initialize(ES_Timer_RATE_1mS);

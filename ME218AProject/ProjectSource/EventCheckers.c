@@ -171,8 +171,8 @@ bool CheckDoor(void) {
   // If door state has changed, post an event
     if (currentDoorOpen != lastDoorOpen) {
 
-        DB_printf("RA4 = %d, Door: %d -> %d\r\n", PORTAbits.RA4, lastDoorOpen, currentDoorOpen);
-
+        DB_printf("\rDoor Status %d\r\n", currentDoorOpen);
+        
         ES_Event_t ThisEvent;
 
         // set type based on whether door is open or not
