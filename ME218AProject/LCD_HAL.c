@@ -625,7 +625,7 @@ static bool LCD_SelectDisplay(LCD_Display_t WhichDisplay) {
 
         // Delay only when changing displays
         if (lastActive != WhichDisplay) {
-            LCD_DelayMs(5);
+            LCD_DelayMs(6);
         }
 
         if (LCD_KITCHEN == WhichDisplay) {

@@ -25,7 +25,7 @@
 #define FRIDGE_TILE_BOUGHT      0xBE30  // muted sage
 #define FRIDGE_BORDER           0xB553  // soft brown-gray
 #define FRIDGE_BOUGHT_BORDER    0x32E7  // dark forest green
-#define FRIDGE_SELECTED         0xB203  // rust accent
+#define FRIDGE_SELECTED         0xfcc0  // rust accent
 #define FRIDGE_TEXT             0x48c1  // dark brown
 
 // fridge ingredient tiles

@@ -176,6 +176,14 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         LCD_FillScreen(LCD_FRIDGE, 0x0000);
     }
 
+    // if the door is being moved by the user, refresh inactivity timer
+    if ((ThisEvent.EventType == ES_DOOR_OPEN || ThisEvent.EventType == ES_DOOR_CLOSED) && (CurrentState != FRIDGE_INACTIVE && CurrentState != FRIDGE_WAIT_CLOSE)) {
+        ES_Event_t ActivityEvent;
+        ActivityEvent.EventType = ES_USER_ACTIVITY;
+        ActivityEvent.EventParam = 0;
+        PostGameService(ActivityEvent);
+    }
+
     switch (CurrentState) {
         case FRIDGE_INACTIVE:
             switch (ThisEvent.EventType) {
@@ -196,7 +204,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                         // Move to next state
                         CurrentState = FRIDGE_WAIT_OPEN;
                         FridgeDisplay_Init(purchased, quantities);
-                        DB_printf("Fridge entered WAIT_OPEN state\r\n");
+                        DB_printf("Fridge entered WAIT_OPEN\r\n");
                     }
                     break;
 
@@ -209,14 +217,10 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_WAIT_OPEN:
             switch (ThisEvent.EventType) {
 
-                // User opens fridge
-                case ES_NEW_KEY:
-                    if (ThisEvent.EventParam == 'o') {
-                        DB_printf("Opening fridge\r\n");
-
-                        // move to next state
-                        CurrentState = FRIDGE_SELECT_INGREDIENT;
-                    }
+                case ES_DOOR_OPEN:
+                    DB_printf("\rOpened\r\n");
+                    // move to next state
+                    CurrentState = FRIDGE_SELECT_INGREDIENT;
 
                 default:
                     break;
@@ -228,18 +232,15 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
             switch (ThisEvent.EventType) {
 
                 // User attempts to close the fridge
-                case ES_NEW_KEY:
-                    if (ThisEvent.EventParam == 'c') {
-                        DB_printf("Closing fridge\r\n");
-
-                        // display a warning message on the kitchen display, set a message timer
-                        KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
-                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
-                    }
+                case ES_DOOR_CLOSED:
+                    // display a warning message on the kitchen display, set a message timer
+                    KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
+                    ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     break;
 
                 // User is moving joystick to select ingredients
                 case ES_JOYSTICK: {
+                    DB_printf("\rJoystick moving\r\n");
 
                     // track ingredient they're currently on
                     uint8_t nextIngredient = selectedIngredient;
@@ -322,14 +323,10 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
             switch (ThisEvent.EventType) {
 
                 // User attempts to close the fridge
-                case ES_NEW_KEY:
-                    if (ThisEvent.EventParam == 'c') {
-                        DB_printf("Closing fridge\r\n");
-
-                        // Display a warning message in the kitchen display and set a timer for reading the message
-                        KitchenDisplay_ShowMessage("You haven't chosen the amount, yet! Do you think these decisions happen automatically?");
-                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
-                    }
+                case ES_DOOR_CLOSED:
+                    // Display a warning message in the kitchen display and set a timer for reading the message
+                    KitchenDisplay_ShowMessage("Huh? How many did you need?");
+                    ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     break;
                 
                 case ES_TIMEOUT:
@@ -398,12 +395,10 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_CHOICE:
             switch (ThisEvent.EventType) {
 
-                case ES_NEW_KEY:
-                    if (ThisEvent.EventParam == 'c') {
-                        DB_printf("Closing fridge\r\n");
-                        KitchenDisplay_ShowMessage("You're not quite done with the fridge yet.");
-                        ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
-                    }
+                case ES_DOOR_CLOSED: {
+                    KitchenDisplay_ShowMessage("You're not quite done with the fridge yet.");
+                    ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
+                }
                     break;
                 
                 case ES_TIMEOUT:
@@ -447,7 +442,6 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                             } else {
                                 KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
                             }
-
                             ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                         }
                     }
@@ -462,22 +456,25 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
         case FRIDGE_WAIT_CLOSE:
             switch (ThisEvent.EventType) {
 
-                case ES_NEW_KEY:
-                    if (ThisEvent.EventParam == 'c') {
-                        DB_printf("Closing fridge\r\n");
-                        ES_Timer_StopTimer(F_MESSAGE_TIMER);
-                        CurrentState = FRIDGE_INACTIVE;
+                case ES_DOOR_CLOSED: {
+                    // Stop everything and move to inactive
+                    ES_Timer_StopTimer(F_MESSAGE_TIMER);
+                    CurrentState = FRIDGE_INACTIVE;
+                    
+                    // Post main state to move to the next state
+                    ES_Event_t ThisEvent;
+                    ThisEvent.EventType = ES_MOVE_STATE;
+                    ThisEvent.EventParam = GAME_MIXER;
+                    PostGameService(ThisEvent);
 
-                        ES_Event_t ThisEvent;
-                        ThisEvent.EventType = ES_MOVE_STATE;
-                        ThisEvent.EventParam = GAME_MIXER;
-                        PostGameService(ThisEvent);
-                    }
+                    // Turn fridge "off"
+                    LCD_FillScreen(LCD_FRIDGE, 0x0000);
+                }
                     break;
 
                 case ES_TIMEOUT:
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
-                        KitchenDisplay_ShowMessage("HEY! ELECTRICITY COSTS MONEY YOU KNOW? BE RESPECTFUL GOBBLE!");
+                        KitchenDisplay_ShowMessage("HEY, CLOSE THE FRIDGE! ELECTRICITY IS EXPENSIVE!");
                     }
                     break;
 
@@ -562,7 +559,7 @@ static uint8_t CalculateFridgeScore(void) {
 
         if (correctPurchase[i]) {
             number = atoi(quantities[i]);
-            if (number != correctQuantities[quantityIndex]) {
+            if (purchased[i] && number != correctQuantities[quantityIndex]) {
                 quantitiesCorrect = false;
             }
 

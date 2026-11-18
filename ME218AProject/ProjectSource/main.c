@@ -18,6 +18,7 @@
 #include "../Joystick_HAL.h"
 #include "../Button_HAL.h"
 #include "../LCD_HAL.h"
+#include "../IR_HAL.h"
 
 void main(void)
 {
@@ -52,6 +53,9 @@ void main(void)
 
   // Button Initialization
   Button_Init();
+
+  // IR Initialization
+  InitIR();
 
   // now initialize the Events and Services Framework and start it running
   ErrorType = ES_Initialize(ES_Timer_RATE_1mS);

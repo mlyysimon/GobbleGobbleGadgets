@@ -33,7 +33,7 @@
 
 /*----------------------------- Module Defines ----------------------------*/
 #define INACTIVE_TIME 20000 // 20 seconds
-#define MESSAGE_TIME 3500 // 3.5 seconds
+#define MESSAGE_TIME 1000 // 3.5 seconds
 #define NUM_INTRO_MESSAGES 4
 
 /*---------------------------- Module Variables ---------------------------*/
@@ -218,11 +218,16 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
             case ES_MOVE_STATE:
                 if (ThisEvent.EventParam == GAME_MIXER) {
+
+                    // Move to Mixer State
                     CurrentState = GAME_MIXER;
+                    KitchenDisplay_ShowImage(BITMAP_MIXER);
                     KitchenDisplay_PhaseTracker(GAME_MIXER);
+
+                    // Restart inactivity timer
                     ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
                 }
-            break;
+                break;
 
             default:
                 break;

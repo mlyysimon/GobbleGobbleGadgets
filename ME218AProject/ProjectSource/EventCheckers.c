@@ -43,12 +43,16 @@
 
 #include "../Button_HAL.h"
 #include "../Joystick_HAL.h"
+#include "../IR_HAL.h"
+
+#include "dbprintf.h"
 
 // Module Defines
 #define NUM_BUTTONS 4
 #define JOY_ADC_CENTER 512
 #define JOYSTICK_THRESHOLD 200
 #define JOYSTICK_RELEASE_THRESHOLD 100
+#define DOOR_DEBOUNCE_MS 30
 
 /****************************************************************************
  Function
@@ -155,6 +159,34 @@ bool CheckJoystick(void) {
     // joystick not ready until it returns to center
     joystickReady = false;
   }
+
+  return EventDetected;
+}
+
+bool CheckDoor(void) {
+  static bool lastDoorOpen = false;
+  bool currentDoorOpen = DoorIsOpen();
+  bool EventDetected = false;
+
+  // If door state has changed, post an event
+    if (currentDoorOpen != lastDoorOpen) {
+
+        DB_printf("RA4 = %d, Door: %d -> %d\r\n", PORTAbits.RA4, lastDoorOpen, currentDoorOpen);
+
+        ES_Event_t ThisEvent;
+
+        // set type based on whether door is open or not
+        ThisEvent.EventType = currentDoorOpen? ES_DOOR_OPEN : ES_DOOR_CLOSED; 
+        ThisEvent.EventParam = 0;
+
+        // Send door event to fridge service
+        EventDetected = PostFridgeService(ThisEvent);
+
+        if (EventDetected) {
+          lastDoorOpen = currentDoorOpen;
+        }
+
+    }
 
   return EventDetected;
 }
