@@ -29,13 +29,13 @@
 #include "ES_Timers.h"
 #include "dbprintf.h"
 #include "../Button_HAL.h"
-#include "../KitchenDisplay.h";
+#include "../KitchenDisplay.h"
 
 /*---------------------------- Module Defines -----------------------------*/
 #define OVEN_BUTTON BUTTON_OVEN
-#define YELLOW_TIME 3000u
-#define GREEN_TIME 3000u          // 3 seconds per cooking stage
-#define RED_TIME 3000u
+#define YELLOW_TIME 4000u
+#define GREEN_TIME 2000u          // 2 seconds for green time
+#define RED_TIME 4000u
 
 /*--------------------------- Module Variables ----------------------------*/
 // module level Priority variable
@@ -114,18 +114,15 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
             break;
 
         case OVEN_WAIT_START:
-            DB_printf("Waiting for button\r\n");
             switch (ThisEvent.EventType) {
 
                 // User presses oven button to start baking
                 case ES_BUTTON:
                     if (ThisEvent.EventParam == OVEN_BUTTON) {
-                        DB_printf("Got button\r\n");
-                        KitchenDisplay_ShowMessage("YELLOW!");
+                        KitchenDisplay_ShowMessage("Oven State: YELLOW!");
                         // Move to yellow stage and start timer
                         CurrentState = OVEN_YELLOW;
                         ES_Timer_InitTimer(OVEN_TIMER, YELLOW_TIME);
-
                         DB_printf("Oven started: Yellow\r\n");
                     }
                     break;
@@ -144,13 +141,9 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
                     if (ThisEvent.EventParam == OVEN_BUTTON) {
 
-                        ES_Timer_StopTimer(OVEN_TIMER);
+                        // Stop the timer, calculate results, go back to main game
                         StopOven();
-                        CurrentState = OVEN_INACTIVE;
-
                         DB_printf("Oven stopped: Yellow\r\n");
-
-                        // Send yellow result and score to main game
                     }
                     break;
 
@@ -158,8 +151,7 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 case ES_TIMEOUT:
 
                     if (ThisEvent.EventParam == OVEN_TIMER) {
-
-                        KitchenDisplay_ShowMessage("GREEN!");
+                        KitchenDisplay_ShowMessage("Oven State: GREEN!");
                         CurrentState = OVEN_GREEN;
                         ES_Timer_InitTimer(OVEN_TIMER, GREEN_TIME);
 
@@ -181,10 +173,8 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
                     if (ThisEvent.EventParam == OVEN_BUTTON) {
 
-                        ES_Timer_StopTimer(OVEN_TIMER);
+                        // Stop the timer, calculate results, go back to main game
                         StopOven();
-                        CurrentState = OVEN_INACTIVE;
-
                         DB_printf("Oven stopped: Green\r\n");
 
                     }
@@ -195,7 +185,7 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
                     if (ThisEvent.EventParam == OVEN_TIMER) {
 
-                        KitchenDisplay_ShowMessage("RED!");
+                        KitchenDisplay_ShowMessage("Oven State: RED!");
                         CurrentState = OVEN_RED;
                         ES_Timer_InitTimer(OVEN_TIMER, RED_TIME);
 
@@ -217,12 +207,9 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
                     if (ThisEvent.EventParam == OVEN_BUTTON) {
 
-                        ES_Timer_StopTimer(OVEN_TIMER);
+                        // Stop the timer, calculate results, go back to main game
                         StopOven();
-                        CurrentState = OVEN_INACTIVE;
-
                         DB_printf("Oven stopped: Red\r\n");
-
                     }
                     break;
 
@@ -231,10 +218,8 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
                     if (ThisEvent.EventParam == OVEN_TIMER) {
 
+                        // Calculate results, go back to main game
                         StopOven();
-
-                        CurrentState = OVEN_INACTIVE;
-
                         DB_printf("Oven finished: Red\r\n");
                     }
                     break;
@@ -257,19 +242,19 @@ static void StopOven(void) {
     // Stop oven timer
     ES_Timer_StopTimer(OVEN_TIMER);
 
-    uint8_t score;
+    uint8_t score = 0;
 
     switch (CurrentState) {
         case OVEN_YELLOW:
-            score = 1;
-            break;
-
-        case OVEN_GREEN:
             score = 2;
             break;
 
+        case OVEN_GREEN:
+            score = 20;
+            break;
+
         case OVEN_RED:
-            score = 3;
+            score = 200;
             break;
 
         default:
@@ -283,12 +268,6 @@ static void StopOven(void) {
     OvenEvent.EventType = ES_SCORE;
     OvenEvent.EventParam = score;
     PostGameService(OvenEvent);
-
-    // Post to main done with oven
-    ES_Event_t GameEvent;
-    GameEvent.EventType = ES_MOVE_STATE;
-    GameEvent.EventParam = GAME_RESULTS;
-    PostGameService(GameEvent);
 
     // Return oven to inactive state
     CurrentState = OVEN_INACTIVE;

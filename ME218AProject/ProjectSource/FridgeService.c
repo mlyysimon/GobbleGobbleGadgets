@@ -34,13 +34,16 @@
 #include "../FridgeDisplay.h"
 #include "../Joystick_HAL.h"
 #include "../Button_HAL.h"
+#include "../IR_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
-#define MESSAGE_TIME 5000
+#define MESSAGE_TIME 3000
 #define QUANTITY_BAR_WIDTH 230
 #define QUANTITY_UPDATE_TIME 50
 #define QUANTITY_ACTIVITY_THRESHOLD 10
 #define NUM_CORRECT 5
+#define JOYSTICK_ADC_MIN 150
+#define JOYSTICK_ADC_MAX 900
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
@@ -109,6 +112,7 @@ static const uint16_t correctQuantities[NUM_CORRECT] = {
 static uint16_t GetJoystickQuantity(uint16_t adc);
 static bool HasPurchasedIngredients(void);
 static uint8_t CalculateFridgeScore(void);
+static uint16_t GetQuantityBarWidth(uint16_t adc);
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -200,11 +204,22 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                         }
 
                         selectedIngredient = FRIDGE_PUMPKIN;
+                        lastQuantityADC = 0;
+                        currentQuantity = 0;
+                        continueSelected = false;
 
                         // Move to next state
                         CurrentState = FRIDGE_WAIT_OPEN;
                         FridgeDisplay_Init(purchased, quantities);
                         DB_printf("Fridge entered WAIT_OPEN\r\n");
+
+                        // If door is already open, continue
+                        if (DoorIsOpen()) {
+                            ES_Event_t DoorEvent;
+                            DoorEvent.EventType = ES_DOOR_OPEN;
+                            DoorEvent.EventParam = 0;
+                            PostFridgeService(DoorEvent);
+                        }
                     }
                     break;
 
@@ -295,7 +310,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
                         // calculate the quantity and the bar fill amount according to the state  
                         currentQuantity = GetJoystickQuantity(adc);
-                        uint16_t barWidth = ((uint32_t)adc * QUANTITY_BAR_WIDTH) / 1023;
+                        uint16_t barWidth = GetQuantityBarWidth(adc);
 
                         // move to quantity selection state and show new screen
                         CurrentState = FRIDGE_SELECT_QUANTITY;
@@ -348,7 +363,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
                         // Calculate quantity and bar width
                         currentQuantity = GetJoystickQuantity(adc);
-                        uint16_t barWidth = ((uint32_t)adc * QUANTITY_BAR_WIDTH) / 1023;
+                        uint16_t barWidth = GetQuantityBarWidth(adc);
 
                         // Update only changed regions of the screen
                         FridgeDisplay_UpdateQuantity(currentQuantity, barWidth);
@@ -439,6 +454,14 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                                 // move to waiting for fridge door to close and display an image for that
                                 CurrentState = FRIDGE_WAIT_CLOSE;
                                 FridgeDisplay_CloseDoor();
+
+                                // If door is already closed, finish the fridge stage
+                                if (!DoorIsOpen()) {
+                                    ES_Event_t DoorEvent;
+                                    DoorEvent.EventType = ES_DOOR_CLOSED;
+                                    DoorEvent.EventParam = 0;
+                                    PostFridgeService(DoorEvent);
+                                }
                             } else {
                                 KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
                             }
@@ -502,22 +525,42 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 ****************************************************************************/
 static uint16_t GetJoystickQuantity(uint16_t adc) {
 
-    // look up the max and increment values for the current selected ingredient
     uint16_t maxQuantity = maxQuantities[selectedIngredient];
     uint16_t step = quantitySteps[selectedIngredient];
 
-    if (adc > 1023) {
-        adc = 1023;
+    // Clamp joystick reading to usable range
+    if (adc < JOYSTICK_ADC_MIN) {
+        adc = JOYSTICK_ADC_MIN;
+    } else if (adc > JOYSTICK_ADC_MAX) {
+        adc = JOYSTICK_ADC_MAX;
     }
 
-    // calculate number of possible increments
+    // Normalize ADC to start at zero
+    uint16_t normalizedADC = adc - JOYSTICK_ADC_MIN;
+    uint16_t adcRange = JOYSTICK_ADC_MAX - JOYSTICK_ADC_MIN;
+
+    // Calculate number of quantity increments
     uint16_t numSteps = maxQuantity / step;
 
-    // map ADC to a step index, rounding to nearest
-    uint16_t selectedStep = ((uint32_t) adc * numSteps + 511) / 1023;
+    // Round to nearest increment
+    uint16_t selectedStep =
+        ((uint32_t)normalizedADC * numSteps + adcRange / 2) / adcRange;
 
-    // return the quantity value
     return selectedStep * step;
+}
+
+static uint16_t GetQuantityBarWidth(uint16_t adc) {
+
+    if (adc <= JOYSTICK_ADC_MIN) {
+        return 0;
+    }
+
+    if (adc >= JOYSTICK_ADC_MAX) {
+        return QUANTITY_BAR_WIDTH;
+    }
+
+    return ((uint32_t)(adc - JOYSTICK_ADC_MIN) * QUANTITY_BAR_WIDTH)
+           / (JOYSTICK_ADC_MAX - JOYSTICK_ADC_MIN);
 }
 
 /****************************************************************************
@@ -547,24 +590,42 @@ static bool HasPurchasedIngredients(void) {
 static uint8_t CalculateFridgeScore(void) {
     bool purchaseCorrect = true;
     bool quantitiesCorrect = true;
+    bool hasCorrectPurchased = false;
     uint8_t quantityIndex = 0;
     uint16_t number;
 
     for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
 
-        // Check whether correct ingredients were purchased
+        // Check whether the ingredient selection is correct
         if (purchased[i] != correctPurchase[i]) {
             purchaseCorrect = false;
         }
 
+        // if this is a correct ingredient
         if (correctPurchase[i]) {
-            number = atoi(quantities[i]);
-            if (purchased[i] && number != correctQuantities[quantityIndex]) {
-                quantitiesCorrect = false;
+
+            // if this ingredient was grabbed
+            if (purchased[i]) {
+
+                // mark correct
+                hasCorrectPurchased = true;
+
+                // convert the amount they purchased to integer
+                number = atoi(quantities[i]);
+
+                // if the number is not equal to expected, set incorrect
+                if (number != correctQuantities[quantityIndex]) {
+                    quantitiesCorrect = false;
+                }
             }
 
             quantityIndex++;
         }
+    }
+   
+    // if user did not select at least one correct ingredient, cannot get a correct quantities score
+    if (!hasCorrectPurchased) {
+        quantitiesCorrect = false;
     }
 
     uint8_t score = 0;

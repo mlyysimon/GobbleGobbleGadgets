@@ -13,6 +13,7 @@
 #include <xc.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <stdint.h>    // uint8_t, uint16_t, etc.
 #include "LCD_HAL.h"
 #include "BITMAP.h"
@@ -31,6 +32,15 @@
 #define NUM_INACTIVE_MESSAGES 5
 #define NUM_PHASES 5
 
+#define GOBBLEWATCH_FIRST_WARNING 20u
+#define GOBBLEWATCH_SECOND_WARNING 45u
+#define GOBBLEWATCH_FINAL_WARNING 60u
+
+#define GOBBLE_X1  240
+#define GOBBLE_Y1  245
+#define GOBBLE_X2  455
+#define GOBBLE_Y2  300
+
 /*----------------------------- Module Variables ---------------------------*/
 static const char *InactiveMessages[NUM_INACTIVE_MESSAGES] = {
     "Gobble gobble! Did someone fall asleep on the job? Wake up!",
@@ -39,6 +49,15 @@ static const char *InactiveMessages[NUM_INACTIVE_MESSAGES] = {
     "No worries, young chef! Even the best cooks need a breather. Let's start fresh!",
     "Oopsie! Looks like our little chef needs a break. Come back when you're ready!"
 };
+
+static const char *GobbleMessages[] = {
+    "Time flies when you're a turkey!",
+    "Tick tock, let's get moving!",
+    "Somebody's moving at a snail's pace...",
+    "Chef Gobbles is judging you..."
+};
+
+static uint8_t lastMessageIndex = 0;
 
 /*--------------------------- Function Prototypes --------------------------*/
 static void Kitchen_DrawBubbleTailHelper(uint16_t x, uint16_t y, uint16_t tailWidth, uint16_t tailHeight, uint16_t color);
@@ -90,8 +109,8 @@ void KitchenDisplay_Init(void) {
     LCD_DrawBitmap(LCD_KITCHEN, 30, 210, Bitmap_Get(BITMAP_CHEF_GOBBLES), KITCHEN_BG_COLOR);
 
     // Create nameplate
-    LCD_FillRectangle(LCD_KITCHEN, 120, 240, 250, 280, SPEECH_OUTLINE);
-    LCD_DrawText(LCD_KITCHEN, 125, 249, 245, 276, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 1, LCD_ALIGN_CENTER);
+    LCD_FillRectangle(LCD_KITCHEN, 120, 240, 240, 280, SPEECH_OUTLINE);
+    LCD_DrawText(LCD_KITCHEN, 125, 249, 235, 276, "Master Chef\nGobble Gobbles", SPEECH_BG_COLOR, SPEECH_OUTLINE, 1, LCD_ALIGN_CENTER);
 }
 
 /****************************************************************************
@@ -140,25 +159,79 @@ void KitchenDisplay_ShowImage(Bitmap_ID_t bitmap) {
 
 /****************************************************************************
  Function
-  KitchenDisplay_PhaseTracker
+  KitchenDisplay_ShowGobbleWatch
 
  Description
-  Display the current phase user is on.
+  Initializes GobbleWatch with zero elapsed time and the first message.
 ****************************************************************************/
-void KitchenDisplay_PhaseTracker(int8_t phase) {
-    char textData[NUM_PHASES + 1];
+void KitchenDisplay_ShowGobbleWatch(void) {
 
-    for (uint8_t i = 0; i < NUM_PHASES; i++) {
-        if (phase - 1 == i) {
-            textData[i] = '*';
-        } else {
-            textData[i] = '-';
-        }
+    // Reset message tracking for a new game
+    lastMessageIndex = 0;
+
+    // Clear the GobbleWatch area
+    LCD_FillRectangle(LCD_KITCHEN, 255, 230, 460, 295,
+                      KITCHEN_BG_COLOR);
+
+    // Draw initial timer
+    LCD_DrawText(LCD_KITCHEN, 255, 230, 460, 250,
+                 "GobbleWatch: 0",
+                 SPEECH_OUTLINE, KITCHEN_BG_COLOR,
+                 2, LCD_ALIGN_RIGHT);
+
+    // Draw initial commentary
+    LCD_DrawText(LCD_KITCHEN, 255, 265, 460, 290,
+                 GobbleMessages[0],
+                 SPEECH_OUTLINE, KITCHEN_BG_COLOR,
+                 1, LCD_ALIGN_RIGHT);
+}
+
+/****************************************************************************
+ Function
+  KitchenDisplay_UpdateGameTimer
+
+ Description
+  Updates the elapsed time and changes the GobbleWatch message
+  at 15, 30, and 45 seconds.
+****************************************************************************/
+void KitchenDisplay_UpdateGameTimer(uint32_t elapsedSeconds) {
+
+    char timerText[32];
+    uint8_t messageIndex;
+
+    // Convert elapsed seconds into display text
+    snprintf(timerText, sizeof(timerText),
+             "GobbleWatch: %lu",
+             (unsigned long)elapsedSeconds);
+
+    // Determine which message to display
+    if (elapsedSeconds < GOBBLEWATCH_FIRST_WARNING) {
+        messageIndex = 0;
+    } else if (elapsedSeconds < GOBBLEWATCH_SECOND_WARNING) {
+        messageIndex = 1;
+    } else if (elapsedSeconds < GOBBLEWATCH_FINAL_WARNING) {
+        messageIndex = 2;
+    } else {
+        messageIndex = 3;
     }
 
-    textData[NUM_PHASES] = '\0';
+    // Clear and redraw the timer only
+    LCD_FillRectangle(LCD_KITCHEN, 255, 230, 460, 250, KITCHEN_BG_COLOR);
 
-    LCD_DrawText(LCD_KITCHEN, 300, 255, 455, 275, textData, SPEECH_OUTLINE, KITCHEN_BG_COLOR, 2, LCD_ALIGN_RIGHT);
+    LCD_DrawText(LCD_KITCHEN, 255, 230, 460, 250, timerText, SPEECH_OUTLINE, KITCHEN_BG_COLOR, 2, LCD_ALIGN_RIGHT);
+
+    // Update commentary only when the message changes
+    if (messageIndex != lastMessageIndex) {
+
+        LCD_FillRectangle(LCD_KITCHEN, 255, 265, 460, 290, KITCHEN_BG_COLOR);
+
+        LCD_DrawText(LCD_KITCHEN, 255, 265, 460, 290,
+                     GobbleMessages[messageIndex],
+                     SPEECH_OUTLINE, KITCHEN_BG_COLOR,
+                     1, LCD_ALIGN_RIGHT);
+
+        lastMessageIndex = messageIndex;
+    }
 }
 
 // Private

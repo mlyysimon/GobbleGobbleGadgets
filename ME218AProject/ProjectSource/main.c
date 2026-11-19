@@ -59,9 +59,13 @@ void main(void)
   // IR Initialization
   InitIR();
 
+  // Mixer Servo initialization
   Servo_HW_Init();
 
-  Treat_HW_Init();
+  // Treat Dispenser Servo initialization
+  if (!Treat_HW_Init()) {
+    assert(false);
+  }
 
   // now initialize the Events and Services Framework and start it running
   ErrorType = ES_Initialize(ES_Timer_RATE_1mS);

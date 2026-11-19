@@ -320,7 +320,7 @@ typedef enum
 #define TIMER6_RESP_FUNC PostGameService
 #define TIMER7_RESP_FUNC PostTreatService
 #define TIMER8_RESP_FUNC PostTreatService
-#define TIMER9_RESP_FUNC TIMER_UNUSED
+#define TIMER9_RESP_FUNC PostGameService
 #define TIMER10_RESP_FUNC TIMER_UNUSED
 #define TIMER11_RESP_FUNC TIMER_UNUSED
 #define TIMER12_RESP_FUNC TIMER_UNUSED
@@ -344,5 +344,6 @@ typedef enum
 #define RESULT_TIMER 6
 #define TREAT_STEP_TIMER 7
 #define TREAT_PAUSE_TIMER 8
+#define GAME_TIMER 9
 
 #endif /* ES_CONFIGURE_H */

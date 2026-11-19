@@ -36,7 +36,7 @@
 #define SERVO_BUTTON  BUTTON_MIXER   // button that starts mixer
 #define SPIN_TIME     5000u       // 5 seconds
 #define SPIN_US       2000u       // pulse width for full speed
-#define STOP_US       1500u       // pulse width for stop
+#define STOP_US       0u       // pulse width for stop
 
 #define MIXER_CHANNEL 1           // OC1
 #define MIXER_PIN     PWM_RPB3    // RB3
@@ -134,8 +134,7 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent) {
     ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
 
     // if received instruction to reset, move back to mixer inactive state and stop servo
-    if (ThisEvent.EventType == ES_MOVE_STATE &&
-        ThisEvent.EventParam == MIXER_INACTIVE) {
+    if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == MIXER_INACTIVE) {
 
         Servo_SetPulseWidth(STOP_US);
         ES_Timer_StopTimer(MIXER_TIMER);
@@ -147,10 +146,8 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent) {
         case MIXER_INACTIVE:
             switch (ThisEvent.EventType) {
 
+                // from main game state, ready to start mixer
                 case ES_MOVE_STATE:
-
-                    DB_printf("\rIn Mixer WAIT START state\r\n");
-                    // from main game state, ready to start mixer
                     if (ThisEvent.EventParam == MIXER_WAIT_START) {
                         CurrentState = MIXER_WAIT_START;
                     }
@@ -159,7 +156,6 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
         case MIXER_WAIT_START:
@@ -167,7 +163,6 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent) {
 
                 // User presses mixer button
                 case ES_BUTTON:
-
                     if (ThisEvent.EventParam == SERVO_BUTTON) {
 
                         // Start spinning the servo

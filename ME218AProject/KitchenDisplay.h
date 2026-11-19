@@ -9,6 +9,7 @@
 #define KITCHENDISPLAY_H
 
 #include "BITMAP.h"
+#include <stdint.h>
 
 /****************************************************************************
  Function
@@ -57,11 +58,20 @@ void KitchenDisplay_ShowImage(Bitmap_ID_t bitmap);
 
 /****************************************************************************
  Function
-  KitchenDisplay_PhaseTracker
+  KitchenDisplay_ShowGobbleWatch
 
  Description
-  Display the current phase user is on.
+  Display the current time user has taken
 ****************************************************************************/
-void KitchenDisplay_PhaseTracker(int8_t phase);
+void KitchenDisplay_ShowGobbleWatch(void);
+
+/****************************************************************************
+ Function
+  KitchenDisplay_UpdateGameTimer
+
+ Description
+  Update the current time user has taken
+****************************************************************************/
+void KitchenDisplay_UpdateGameTimer(uint32_t gameElapsedSeconds);
 
 #endif /* KITCHENDISPLAY_H */

@@ -34,9 +34,11 @@
 
 /*----------------------------- Module Defines ----------------------------*/
 #define INACTIVE_TIME 20000 // 20 seconds
-#define MESSAGE_TIME 1000 // 3.5 seconds
-#define RESULT_TIME 5000
+#define MESSAGE_TIME 3000 // 3.5 seconds
+#define RESULT_TIME 4000
 #define NUM_INTRO_MESSAGES 4
+#define KITCHEN_BG_COLOR 0xF52B
+#define GAME_TICK_TIME 1000u
 
 /*---------------------------- Module Variables ---------------------------*/
 //module level Priority variable
@@ -46,6 +48,7 @@ static uint8_t introIndex;
 static uint8_t fridgeScore;
 static uint8_t ovenScore;
 static uint8_t overallScore;
+static uint32_t gameElapsedSeconds = 0;
 
 static const char *IntroMessages[NUM_INTRO_MESSAGES] = {
     "Ahh.. Gorbon Gabsey sent me a new chef? Good gravy... Well, let's see what you can do!",
@@ -56,6 +59,7 @@ static const char *IntroMessages[NUM_INTRO_MESSAGES] = {
 
 static uint8_t calculateScores(void);
 static void ResetGame(void);
+static void dispenseTreat(void);
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
@@ -80,6 +84,8 @@ bool InitGameService(uint8_t Priority) {
   introIndex = 0;
   fridgeScore = 0;
   ovenScore = 0;
+  overallScore = 0;
+  gameElapsedSeconds = 0;
 
   clrScrn();
   DB_printf( "\rGame Initialization!\r\n");
@@ -136,16 +142,32 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     }
 
     // if the user presses the reset button at any game state, reset the game and display the reset message and alert user
-    if (ThisEvent.EventType == ES_NEW_KEY && ThisEvent.EventParam == 'r' && (CurrentState == GAME_START || CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+    if (ThisEvent.EventType == ES_BUTTON && ThisEvent.EventParam == BUTTON_RESET && (CurrentState == GAME_START || CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
         CurrentState = GAME_RESET;
         enteringReset = true;
         KitchenDisplay_ShowMessage("Well, that was a hot mess...Let's give it another shot!");
         ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
     }
 
+    // Handle game timer timeouts in all states except game results/reset
+    if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == GAME_TIMER &&
+        (CurrentState == GAME_START || CurrentState == GAME_FRIDGE || CurrentState == GAME_MIXER || CurrentState == GAME_OVEN)) {
+        gameElapsedSeconds++;
+        KitchenDisplay_UpdateGameTimer(gameElapsedSeconds);
+        ES_Timer_InitTimer(GAME_TIMER, GAME_TICK_TIME);
+    }
+
+    if (gameElapsedSeconds == 99) {
+        CurrentState = GAME_RESET;
+        enteringReset = true;
+        KitchenDisplay_ShowMessage("Even my grand-gobbler trots faster than you!");
+        ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+    }
+
     // after getting command to reset immediately post to sub-state machines to return to inactive state
     if (enteringReset) {
         ES_Timer_StopTimer(INACTIVITY_TIMER);
+        ES_Timer_StopTimer(GAME_TIMER);
 
         ES_Event_t ResetEvent;
         ResetEvent.EventType = ES_MOVE_STATE;
@@ -167,7 +189,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                 if (ThisEvent.EventParam == BUTTON_ACTION) {
                     CurrentState = GAME_START;
                     KitchenDisplay_Init();
-                    KitchenDisplay_PhaseTracker(GAME_START);
+                    
                     ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
                     break;
                 }
@@ -190,7 +212,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                     // when intro message finishes, display the fridge hint
                     } else {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
-                        KitchenDisplay_PhaseTracker(GAME_FRIDGE);
+                        drawButton(LCD_KITCHEN, 430, 170, 15, 0xf652, KITCHEN_BG_COLOR);
                     }
                     introIndex++;
 
@@ -201,6 +223,11 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                         introIndex = 0;
                         ES_Timer_InitTimer(INACTIVITY_TIMER, INACTIVE_TIME);
                         CurrentState = GAME_FRIDGE;
+
+                        // track time
+                        gameElapsedSeconds = 0;
+                        KitchenDisplay_ShowGobbleWatch();
+                        ES_Timer_InitTimer(GAME_TIMER, GAME_TICK_TIME);
 
                         ES_Event_t FridgeEvent;
                         FridgeEvent.EventType = ES_MOVE_STATE;
@@ -230,7 +257,8 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                     // Move to Mixer State
                     CurrentState = GAME_MIXER;
                     KitchenDisplay_ShowImage(BITMAP_MIXER);
-                    KitchenDisplay_PhaseTracker(GAME_MIXER);
+                    // Draw button to show which button controls mixer
+                    drawButton(LCD_KITCHEN, 430, 165, 15, 0x7041, KITCHEN_BG_COLOR);
 
                     // Active mixer substate
                     ES_Event_t MixerEvent;
@@ -255,12 +283,12 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
             case ES_MOVE_STATE:
                 if (ThisEvent.EventParam == GAME_OVEN) {
 
-                    // Move to Mixer State
+                    // Move to Oven State
                     CurrentState = GAME_OVEN;
                     KitchenDisplay_ShowImage(BITMAP_OVEN);
-                    KitchenDisplay_PhaseTracker(GAME_OVEN);
+                    drawButton(LCD_KITCHEN, 430, 165, 15, 0xfcc0, KITCHEN_BG_COLOR);
 
-                    // Active oven substate
+                    // Activate oven state machine
                     ES_Event_t OvenEvent;
                     OvenEvent.EventType = ES_MOVE_STATE;
                     OvenEvent.EventParam = OVEN_WAIT_START;
@@ -282,14 +310,48 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
             case ES_SCORE:
                 ovenScore = ThisEvent.EventParam;
-                DB_printf("\rOven Score: %d\r\n", ovenScore);
-            break;
+
+                // Oven has finished, stop inactivity and game timer
+                ES_Timer_StopTimer(INACTIVITY_TIMER);
+                ES_Timer_StopTimer(GAME_TIMER);
+
+                // Display reactions based on oven score
+                switch (ovenScore) {
+                    case 2: 
+                        KitchenDisplay_ShowMessage("Hmm...looking pretty gooey in the center there.");
+                        break;
+                    case 20:
+                        KitchenDisplay_ShowMessage("Sweet feathers! Look at that golden crust!");
+                        break;
+                    case 200:
+                        KitchenDisplay_ShowMessage("*sniff*\n\nWHAT HAVE YOU DONE TO MY KITCHEN!");
+                }
+
+                ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+                break;
+
+            case ES_TIMEOUT:
+                // After displaying reaction, post to finish oven state
+                if (ThisEvent.EventParam == MESSAGE_TIMER) {
+                    ES_Event_t OvenEvent;
+                    OvenEvent.EventType = ES_MOVE_STATE;
+                    OvenEvent.EventParam = GAME_RESULTS;
+                    PostGameService(OvenEvent);
+                }
+                break;
 
             case ES_MOVE_STATE:
-                // Move to Resulsts State
-                CurrentState = GAME_RESULTS;
-                KitchenDisplay_ShowMessage("All Done! Let's see how you did...");
-                ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+
+                // move to results state
+                if (ThisEvent.EventParam == GAME_RESULTS) {
+                    CurrentState = GAME_RESULTS;
+                    KitchenDisplay_ShowMessage("Well then... time to taste! \n\n*gobble gobble*");
+                    ES_Timer_InitTimer(MESSAGE_TIMER, MESSAGE_TIME);
+                    LCD_FillRectangle(LCD_KITCHEN, 255, 265, 460, 290, KITCHEN_BG_COLOR);
+
+                    LCD_DrawText(LCD_KITCHEN, 255, 265, 460, 290, "Time to eat!", 0x48c1, KITCHEN_BG_COLOR, 1, LCD_ALIGN_RIGHT);
+                }
+                break;
 
             default:
                 break;
@@ -304,27 +366,68 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                 if (ThisEvent.EventParam == MESSAGE_TIMER) {
                     overallScore = calculateScores();
 
+                    DB_printf("Fridge: %u, Oven: %u, Overall: %u\r\n", fridgeScore, ovenScore, overallScore);
                     switch (overallScore) {
-                        case 0:
-                            KitchenDisplay_ShowMessage("THAT WAS TERRIBLE! YOU'RE FIRED!");
+                        // bad ingredient, bad quantity, oven yellow
+                        case 2:
+                            KitchenDisplay_ShowMessage("Score: ---\nOh, that is fowl. You couldn't do anything right!");
                             break;
                         
-                        case 1:
-                            KitchenDisplay_ShowMessage("Hmm...perhaps you should consider a different job...");
+                        // bad ingredient, bad quantity, oven green
+                        case 20:
+                            KitchenDisplay_ShowMessage("Score: --*\nWhat is this horrific mixture? You failed!");
                             break;
 
-                        case 2:
-                            KitchenDisplay_ShowMessage("Not bad, missing a couple things. We'll need to put you through a bootcamp.");
+                        // bad ingredient, bad quantity, oven red
+                        case 200:
+                            KitchenDisplay_ShowMessage("Score: ---\nTAKE THIS TO THE GRAVY-YARD. IT'S DISGUSTING!");
                             break;
 
+                        // bad ingredient, good quantity, oven yellow
                         case 3:
-                            KitchenDisplay_ShowMessage("AMAZING! This is the best pumpkin pie I've ever seen! Have this treat as a reward.");
-                            
-                            // Tell treat dispenser to dispense a treat
-                            ES_Event_t TreatEvent;
-                            TreatEvent.EventType = ES_TREAT_DISPENSE;
-                            TreatEvent.EventParam = 0;
-                            PostTreatService(TreatEvent);
+                            KitchenDisplay_ShowMessage("Score: -*-\nWhat did you put in this..? And it's raw!");
+                            break;
+
+                        // bad ingredient, good quanitity, oven green
+                        case 21:
+                            KitchenDisplay_ShowMessage("Score: -**\nIt's cooked well, but added something strange?");
+                            break;
+
+                        // bad ingredient, good quanitity, oven red
+                        case 201:
+                            KitchenDisplay_ShowMessage("Score: -*-\nUgh, that turns my gizzard! It tastes like rocks!");
+                            break;
+
+                        // good ingredient, bad quanitity, oven yellow
+                        case 12:
+                            KitchenDisplay_ShowMessage("Score: *--\nIT'S FEATHERING RAW!!!!");
+                            break;
+
+                        // good ingredient, bad quanitity, oven green
+                        case 30:
+                            KitchenDisplay_ShowMessage("Score: *-*\nIt's definitely a pumpkin pie...but the taste is wrong.");
+                            break;
+
+                        // good ingredient, bad quanitity, oven red
+                        case 210:
+                            KitchenDisplay_ShowMessage("Score: *--\nI think you need to consider a different job...");
+                            break;
+
+                        // good ingredient, good quanitity, oven yellow
+                        case 13:
+                            KitchenDisplay_ShowMessage("Score: **-\nNot bad! We can work with this. Take this!");
+                            dispenseTreat();
+                            break;
+
+                        // good ingredient, good quanitity, oven green
+                        case 31:
+                            KitchenDisplay_ShowMessage("Score: ***\nAMAZING! This is the best pumpkin pie I've ever had! Take this!");
+                            dispenseTreat();
+                            break;
+
+                        // good ingredient, good quanitity, oven red
+                        case 211:
+                            KitchenDisplay_ShowMessage("Score: **-\nWhat a shame... this was almost a wonderful pie.");
                             break;
                     }
                     ES_Timer_InitTimer(RESULT_TIMER, RESULT_TIME);
@@ -364,19 +467,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 }
 
 static uint8_t calculateScores(void) {
-    uint8_t score = 0;
-
-    if (fridgeScore == 11) {
-        score += 2;
-    } else if (fridgeScore == 1 || fridgeScore == 10) {
-        score++;
-    }
-
-    if (ovenScore == 2) {
-        score++;
-    }
-
-    return score;
+    return fridgeScore + ovenScore;
 }
 
 
@@ -394,6 +485,7 @@ static void ResetGame(void) {
     ES_Timer_StopTimer(INACTIVITY_TIMER);
     ES_Timer_StopTimer(MESSAGE_TIMER);
     ES_Timer_StopTimer(RESULT_TIMER);
+    ES_Timer_StopTimer(GAME_TIMER);
 
     // Reset all subsystem state machines
     ES_Event_t ResetEvent;
@@ -406,6 +498,7 @@ static void ResetGame(void) {
     fridgeScore = 0;
     ovenScore = 0;
     overallScore = 0;
+    gameElapsedSeconds = 0;
 
     // Return to initial game state
     CurrentState = GAME_INIT;
@@ -415,6 +508,14 @@ static void ResetGame(void) {
     InitEvent.EventType = ES_INIT;
     InitEvent.EventParam = 0;
     PostGameService(InitEvent);
+}
+
+static void dispenseTreat(void) {
+    // Tell treat dispenser to dispense a treat
+    ES_Event_t TreatEvent;
+    TreatEvent.EventType = ES_TREAT_DISPENSE;
+    TreatEvent.EventParam = 0;
+    PostTreatService(TreatEvent);
 }
 
 /*------------------------------ End of file ------------------------------*/

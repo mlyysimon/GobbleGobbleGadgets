@@ -101,7 +101,9 @@ bool CheckButton(void) {
         ES_Event_t ThisEvent;
         ThisEvent.EventType = ES_BUTTON;
         ThisEvent.EventParam = button;
-        EventDetected = ES_PostAll(ThisEvent);
+        if (ES_PostAll(ThisEvent)) {
+          EventDetected = true;
+        }
       }
 
       // remember state
@@ -156,23 +158,34 @@ bool CheckJoystick(void) {
     ThisEvent.EventParam = currentDirection;
     EventDetected = ES_PostAll(ThisEvent);
 
-    // joystick not ready until it returns to center
-    joystickReady = false;
+    // keep joystick unready until it returns to center (caveat: movement must actually get posted)
+    if (EventDetected) {
+      joystickReady = false;
+    }
   }
 
   return EventDetected;
 }
 
 bool CheckDoor(void) {
+  static bool initialized = false;
   static bool lastDoorOpen = false;
+
   bool currentDoorOpen = DoorIsOpen();
   bool EventDetected = false;
+
+  // in the first check, set lastDoorOpen to current state, never look at this again
+  if (!initialized) {
+    lastDoorOpen = currentDoorOpen;
+    initialized = true;
+    return false;
+  }
 
   // If door state has changed, post an event
     if (currentDoorOpen != lastDoorOpen) {
 
         DB_printf("\rDoor Status %d\r\n", currentDoorOpen);
-        
+
         ES_Event_t ThisEvent;
 
         // set type based on whether door is open or not
