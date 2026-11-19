@@ -76,7 +76,6 @@ static const char* const introMessages[NUM_INTRO_MESSAGES] = {
 // Game scoring
 static uint8_t fridgeScore;
 static uint8_t ovenScore;
-static uint8_t overallScore;
 
 // Game timer
 static uint32_t gameElapsedSeconds = 0;
@@ -122,7 +121,6 @@ bool InitGameService(uint8_t Priority) {
     introIndex = 0;
     fridgeScore = 0;
     ovenScore = 0;
-    overallScore = 0;
     gameElapsedSeconds = 0;
 
     // Clear the debug terminal and print initialization status
@@ -140,7 +138,7 @@ bool InitGameService(uint8_t Priority) {
     PostGameService
 
  Parameters
-    ES_Event ThisEvent, the event to post to the game service queue
+    ES_Event_t ThisEvent, the event to post to the game service queue
 
  Returns
     bool: True if successfully queued, false otherwise
@@ -157,10 +155,10 @@ bool PostGameService(ES_Event_t ThisEvent) {
     RunGameService
 
  Parameters
-   ES_Event ThisEvent, the event to process
+   ES_Event_t ThisEvent, the event to process
 
  Returns
-   ES_Event ES_NO_EVENT, after processing the event
+   ES_Event_t ES_NO_EVENT, after processing the event
 
  Description
    Processes events for the main game state machine.
@@ -446,7 +444,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
                 if (ThisEvent.EventParam == MESSAGE_TIMER) {
 
                     // Calculate the score based on the fridge and oven scores
-                    overallScore = CalculateOverallScore();
+                    uint8_t overallScore = CalculateOverallScore();
                     DB_printf("Fridge: %u, Oven: %u, Overall: %u\r\n", fridgeScore, ovenScore, overallScore);
 
                     // Display feedback based on scores received and dispense a treat when user did well
@@ -531,7 +529,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
         break;
 
-    // Reached reset phase through finishing the game, inactivity, game time-out, or reset button
+    // Used for interrupted gameplay, normal completion calls ResetGame() directly
     case GAME_RESET:
         switch (ThisEvent.EventType) {
 
@@ -609,7 +607,6 @@ static void ResetGame(void) {
     introIndex = 0;
     fridgeScore = 0;
     ovenScore = 0;
-    overallScore = 0;
     gameElapsedSeconds = 0;
 
     // Return to initial game state and display the welcome screen
@@ -653,7 +650,6 @@ static void ResetSubsystems(void) {
    treat dispenser for appropriate game results.
 ****************************************************************************/
 static void DispenseTreat(void) {
-    // Tell treat dispenser to dispense a treat
     ES_Event_t TreatEvent;
     TreatEvent.EventType = ES_TREAT_DISPENSE;
     TreatEvent.EventParam = 0;
