@@ -16,8 +16,8 @@
 
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "../ProjectHeaders/GameService.h"
-#include "../ProjectHeaders/MixerService.h"
+#include "GameService.h"
+#include "MixerService.h"
 
 // Hardware
 #include <xc.h>
@@ -29,8 +29,8 @@
 #include "ES_Framework.h"
 #include "ES_Timers.h"
 #include "dbprintf.h"
-#include "../Button_HAL.h"
-#include "../ProjectHeaders/PWM_PIC32.h"
+#include "Button_HAL.h"
+#include "PWM_PIC32.h"
 
 /*---------------------------- Module Defines -----------------------------*/
 #define SERVO_BUTTON  BUTTON_MIXER   // button that starts mixer

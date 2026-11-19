@@ -19,7 +19,7 @@
 
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "../ProjectHeaders/TreatService.h"
+#include "TreatService.h"
 
 // Hardware
 #include <xc.h>
@@ -31,7 +31,7 @@
 #include "ES_Framework.h"
 #include "ES_Timers.h"
 #include "dbprintf.h"
-#include "../ProjectHeaders/PWM_PIC32.h"
+#include "PWM_PIC32.h"
 
 /*---------------------------- Module Defines -----------------------------*/
 #define LOAD_US       1900u  // servo load position

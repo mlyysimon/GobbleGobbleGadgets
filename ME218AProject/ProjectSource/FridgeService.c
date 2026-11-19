@@ -26,15 +26,13 @@
 // Event & Services Framework
 #include "ES_Configure.h"
 #include "ES_Framework.h"
-#include "ES_DeferRecall.h"
-#include "terminal.h"
 #include "dbprintf.h"
-#include "../LCD_HAL.h"
-#include "../KitchenDisplay.h"
-#include "../FridgeDisplay.h"
-#include "../Joystick_HAL.h"
-#include "../Button_HAL.h"
-#include "../IR_HAL.h"
+#include "LCD_HAL.h"
+#include "KitchenDisplay.h"
+#include "FridgeDisplay.h"
+#include "Joystick_HAL.h"
+#include "Button_HAL.h"
+#include "IR_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define MESSAGE_TIME 3000

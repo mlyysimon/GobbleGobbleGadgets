@@ -6,21 +6,18 @@
  Notes
 
 *****************************************************************************/
-#include <stdint.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <assert.h>
 
-#include "ES_Configure.h"
 #include "ES_Framework.h"
 #include "ES_Port.h"
-#include "../PIC32_SPI_HAL.h"
-#include "../Joystick_HAL.h"
-#include "../Button_HAL.h"
-#include "../LCD_HAL.h"
-#include "../IR_HAL.h"
-#include "../ProjectHeaders/MixerService.h"
-#include "../ProjectHeaders/TreatService.h"
+#include "PIC32_SPI_HAL.h"
+#include "Joystick_HAL.h"
+#include "Button_HAL.h"
+#include "LCD_HAL.h"
+#include "IR_HAL.h"
+#include "MixerService.h"
+#include "TreatService.h"
 
 void main(void)
 {

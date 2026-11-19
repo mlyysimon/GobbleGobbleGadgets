@@ -14,11 +14,11 @@
 ****************************************************************************/
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "../ProjectHeaders/GameService.h"
-#include "../ProjectHeaders/FridgeService.h"
-#include "../ProjectHeaders/MixerService.h"
-#include "../ProjectHeaders/OvenService.h"
-#include "../ProjectHeaders/TreatService.h"
+#include "GameService.h"
+#include "FridgeService.h"
+#include "MixerService.h"
+#include "OvenService.h"
+#include "TreatService.h"
 
 // Hardware
 #include <xc.h>
@@ -26,11 +26,10 @@
 // Event & Services Framework
 #include "ES_Configure.h"
 #include "ES_Framework.h"
-#include "ES_DeferRecall.h"
 #include "terminal.h"
 #include "dbprintf.h"
-#include "../KitchenDisplay.h"
-#include "../Button_HAL.h"
+#include "KitchenDisplay.h"
+#include "Button_HAL.h"
 
 /*----------------------------- Module Defines ----------------------------*/
 #define INACTIVE_TIME 20000 // 20 seconds

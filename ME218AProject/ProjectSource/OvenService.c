@@ -16,8 +16,8 @@
 
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "../ProjectHeaders/GameService.h"
-#include "../ProjectHeaders/OvenService.h"
+#include "GameService.h"
+#include "OvenService.h"
 
 // Hardware
 #include <stdint.h>
@@ -28,8 +28,8 @@
 #include "ES_Framework.h"
 #include "ES_Timers.h"
 #include "dbprintf.h"
-#include "../Button_HAL.h"
-#include "../KitchenDisplay.h"
+#include "Button_HAL.h"
+#include "KitchenDisplay.h"
 
 /*---------------------------- Module Defines -----------------------------*/
 #define OVEN_BUTTON BUTTON_OVEN
