@@ -1,16 +1,36 @@
 /****************************************************************************
  Module
-     BITMAP.c
- Description
-     Library of bitmaps for ME218A project
- History
- When           Who     What/Why
- -------------- ---     --------
-  11/12/26      MS      Started Coding
-*****************************************************************************/
+   BITMAP.c
 
+ Description
+   Stores the compressed bitmap assets used by the kitchen
+   and fridge LCD displays.
+
+   Each bitmap contains run-length encoded RGB565 pixel data
+   and a descriptor specifying its dimensions, data pointer,
+   and number of compressed runs.
+
+   Provides Bitmap_Get to retrieve bitmap descriptors by ID
+   without copying or decompressing the image data.
+
+ Citation
+   Bitmap images generated with assistance from ChatGPT
+
+ History
+   When           Who     What/Why
+   -------------- ---     --------
+   11/12/26       MS      Started Coding
+****************************************************************************/
+
+/*----------------------------- Include Files -----------------------------*/
+
+// This module
 #include "BITMAP.h"
-#include <stddef.h>
+
+// Standard Libraries
+#include <stddef.h>  // NULL
+
+/*---------------------------- Bitmap Assets -----------------------------*/
 
 // Private, read-only bitmap data
 static const uint16_t chefGobblesRuns[] = {
@@ -2541,7 +2561,7 @@ static const uint16_t pumpkinRuns[] = {
     2, 0x40E1, 1, 0x4902, 285, 0xF81F
 };
 
-const LCD_Bitmap_t pumpkinBitmap = {
+static const LCD_Bitmap_t pumpkinBitmap = {
     64,
     64,
     pumpkinRuns,
@@ -2838,7 +2858,7 @@ static const uint16_t butterRuns[] = {
     1, 0xCD92, 864, 0xF81F
 };
 
-const LCD_Bitmap_t butterBitmap = {
+static const LCD_Bitmap_t butterBitmap = {
     64,
     64,
     butterRuns,
@@ -3180,7 +3200,7 @@ static const uint16_t milkRuns[] = {
     1, 0x5142, 273, 0xF81F
 };
 
-const LCD_Bitmap_t milkBitmap = {
+static const LCD_Bitmap_t milkBitmap = {
     64,
     64,
     milkRuns,
@@ -3618,7 +3638,7 @@ static const uint16_t flourRuns[] = {
     269, 0xF81F
 };
 
-const LCD_Bitmap_t flourBitmap = {
+static const LCD_Bitmap_t flourBitmap = {
     64,
     64,
     flourRuns,
@@ -4102,7 +4122,7 @@ static const uint16_t eggRuns[] = {
     2, 0x4901, 1, 0x40E1, 1, 0x4901, 271, 0xF81F
 };
 
-const LCD_Bitmap_t eggsBitmap = {
+static const LCD_Bitmap_t eggsBitmap = {
     64,
     64,
     eggRuns,
@@ -4522,7 +4542,7 @@ static const uint16_t sweetPotatoRuns[] = {
     1, 0x4901, 1, 0x30C0, 473, 0xF81F
 };
 
-const LCD_Bitmap_t sweetPotatoBitmap = {
+static const LCD_Bitmap_t sweetPotatoBitmap = {
     64,
     64,
     sweetPotatoRuns,
@@ -4960,7 +4980,7 @@ static const uint16_t turkeyRuns[] = {
     2, 0x40E0, 1, 0x40C0, 3, 0x40E1, 541, 0xF81F
 };
 
-const LCD_Bitmap_t turkeyBitmap = {
+static const LCD_Bitmap_t turkeyBitmap = {
     64,
     64,
     turkeyRuns,
@@ -5445,12 +5465,34 @@ static const uint16_t broccoliRuns[] = {
     1, 0x2880, 1, 0x3080, 363, 0xF81F
 };
 
-const LCD_Bitmap_t broccoliBitmap = {
+static const LCD_Bitmap_t broccoliBitmap = {
     64,
     64,
     broccoliRuns,
     sizeof(broccoliRuns) / (2 * sizeof(broccoliRuns[0]))
 };
+
+/*------------------------------ Module Code ------------------------------*/
+/****************************************************************************
+ Function
+   Bitmap_Get
+
+ Parameters
+   bitmapID: Identifier of the requested bitmap
+
+ Returns
+   const LCD_Bitmap_t*: Pointer to the requested bitmap
+   descriptor, or NULL if the identifier is invalid
+
+ Description
+   Retrieves a bitmap descriptor from the bitmap library.
+
+   Uses the supplied bitmap identifier to select the
+   corresponding compressed image data.
+
+   Returns a pointer to the existing read-only descriptor
+   without allocating memory or copying bitmap data.
+****************************************************************************/
 
 const LCD_Bitmap_t *Bitmap_Get(Bitmap_ID_t bitmapID) {
     const LCD_Bitmap_t *returnVal = NULL;

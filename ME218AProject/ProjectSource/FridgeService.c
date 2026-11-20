@@ -281,7 +281,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                         }
 
                         // Reset ingredient navigation and quantity selection
-                        selectedIngredient = FRIDGE_PUMPKIN;
+                        selectedIngredient = 0;
                         lastQuantityADC = 0;
                         currentQuantity = 0;
                         continueSelected = false;

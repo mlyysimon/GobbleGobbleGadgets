@@ -1,100 +1,179 @@
-/* 
- * File:   FridgeDisplay.h
- * Author: Michelle
- *
- * Created on November 16, 2026
- */
+
+/****************************************************************************
+ Module
+   FridgeDisplay.h
+
+ Description
+   Public interface for the fridge display graphics and user interface.
+
+   Provides functions to draw the ingredient selection grid,
+   quantity adjustment screen, Continue/Finish menu, and
+   fridge closure instructions.
+
+   FridgeDisplay manages the visual elements displayed on the
+   fridge LCD throughout the fridge phase.
+****************************************************************************/
 
 #ifndef FRIDGEDISPLAY_H
 #define FRIDGEDISPLAY_H
 
+/*----------------------------- Include Files -----------------------------*/
+
 #include <stdbool.h>
 #include <stdint.h>
 
-#define QUANTITY_LENGTH 15
-#define FRIDGE_NUM_INGREDIENTS 8
+/*----------------------------- Module Defines ----------------------------*/
 
-typedef enum {
-    FRIDGE_PUMPKIN,
-    FRIDGE_SWEET_POTATO,
-    FRIDGE_BUTTER,
-    FRIDGE_BROCCOLI,
-    FRIDGE_TURKEY,
-    FRIDGE_FLOUR,
-    FRIDGE_EGGS,
-    FRIDGE_MILK
-} FridgeIngredient_t;
+#define QUANTITY_LENGTH         15u     // Maximum number of characters in a purchased quantity string
+#define FRIDGE_NUM_INGREDIENTS  8u      // Number of ingredients available in fridge
 
+/*------------------------- Function Prototypes ---------------------------*/
 /****************************************************************************
  Function
-  FridgeDisplay_Init
+   FridgeDisplay_Init
+
+ Parameters
+   purchased: Array indicating which ingredients have been purchased
+   quantities: Array containing the purchased quantity strings
 
  Description
-  Initial fridge display showing all ingredients with selection on top left
-  and no purchased ingredients
+   Initializes the fridge display for a new ingredient
+   selection session.
+
+   Resets the selected ingredient to Pumpkin and clears
+   the quantity and choice screen tracking flags.
+
+   Draws the ingredient grid using the supplied purchase
+   information.
 ****************************************************************************/
 void FridgeDisplay_Init(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
 
 /****************************************************************************
  Function
-  FridgeDisplay_SetSelection
+   FridgeDisplay_SetSelection
+
+ Parameters
+   ingredient: Index of the newly selected ingredient
+   purchased: Array indicating which ingredients have been purchased
 
  Description
-  Track ingredient selection and redraw tiles
+   Updates the highlighted ingredient in the selection grid.
+
+   Ignores invalid or unchanged selections.
+
+   Redraws only the borders of the previously selected
+   and newly selected ingredients to minimize LCD updates.
+
+   Preserves purchased ingredient indicators.
 ****************************************************************************/
 void FridgeDisplay_SetSelection(uint8_t ingredient, const bool purchased[]);
 
 /****************************************************************************
  Function
-  FridgeDisplay_ShowIngredients
+   FridgeDisplay_ShowIngredients
+
+ Parameters
+   purchased: Array indicating which ingredients have been purchased
+   quantities: Array containing the purchased quantity strings
 
  Description
-  Draw the ingredient selection screen using the current ingredient states
+   Displays the ingredient selection grid using the current
+   ingredient purchase information.
+
+   Clears the fridge display and draws all ingredient tiles
+   with their icons, labels, selection borders, and purchased
+   quantities.
+
+   Resets the quantity and choice screen visibility flags.
 ****************************************************************************/
 void FridgeDisplay_ShowIngredients(const bool purchased[], const char quantities[][QUANTITY_LENGTH + 1]);
 
 /****************************************************************************
  Function
-  FridgeDisplay_ShowQuantity
+   FridgeDisplay_ShowQuantity
+
+ Parameters
+   ingredient: Index of the ingredient being purchased
+   unit: Text describing the ingredient's quantity unit
+   quantity: Initial quantity to display
+   barWidth: Initial filled width of the quantity bar in pixels
 
  Description
-  Quantity selection page
+   Draws the quantity selection screen for the selected ingredient.
+
+   Displays the ingredient bitmap, name, quantity panel, unit,
+   adjustment bar, and confirmation instructions.
+
+   Initializes the quantity display tracking variables and
+   draws the starting quantity using FridgeDisplay_UpdateQuantity.
 ****************************************************************************/
 void FridgeDisplay_ShowQuantity(uint8_t ingredient, const char *unit, uint16_t quantity, uint16_t barWidth);
 
 /****************************************************************************
  Function
-  FridgeDisplay_UpdateQuantity
+   FridgeDisplay_UpdateQuantity
+
+ Parameters
+   quantity: Current quantity to display
+   barWidth: Desired filled width of the quantity bar in pixels
 
  Description
-  Quantity selection update
+   Updates the displayed quantity and adjustment bar.
+
+   Ignores updates when the quantity selection screen is inactive.
+
+   Redraws the quantity number only when its value changes.
+
+   Updates only the changed portion of the quantity bar,
+   filling or clearing pixels as the bar increases or decreases.
+
+   Limits the filled bar width to the maximum track width.
 ****************************************************************************/
 void FridgeDisplay_UpdateQuantity(uint16_t quantity, uint16_t barWidth);
 
 /****************************************************************************
  Function
-  FridgeDisplay_ShowChoice
+   FridgeDisplay_ShowChoice
 
  Description
-  Display Continue Shopping and Finish Shopping options
+   Draws the ingredient confirmation screen after a purchase.
+
+   Clears the fridge display and shows the Continue and
+   Finish Ingredients options.
+
+   Initializes the choice screen with Finish selected and
+   displays the confirmation button graphic.
 ****************************************************************************/
 void FridgeDisplay_ShowChoice(void);
 
 /****************************************************************************
  Function
-  FridgeDisplay_SetChoice
+   FridgeDisplay_SetChoice
+
+ Parameters
+   selectContinue: True to select Continue, false to select Finish
 
  Description
-  User selects the specific choice and move to the wanted screen
- ****************************************************************************/
-void FridgeDisplay_SetChoice(bool continueSelected);
+   Updates the highlighted option on the confirmation screen.
+
+   Ignores updates when the choice screen is inactive or
+   the selected option has not changed.
+
+   Redraws only the borders of the Continue and Finish
+   options to reflect the new selection.
+****************************************************************************/
+void FridgeDisplay_SetChoice(bool selectContinue);
 
 /****************************************************************************
  Function
-  FridgeDisplay_CloseDoor
+   FridgeDisplay_CloseDoor
 
  Description
-  Clear screen and display bitmap for user to close door
+   Displays the fridge closure instructions after ingredient
+   selection is complete.
+
+   Clears the fridge display and draws the fridge closure
+   bitmap to prompt the player to close the fridge door.
 ****************************************************************************/
 void FridgeDisplay_CloseDoor(void);
 

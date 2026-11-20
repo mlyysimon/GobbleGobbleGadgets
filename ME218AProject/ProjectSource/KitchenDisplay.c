@@ -169,7 +169,6 @@ void KitchenDisplay_ShowMessage(const char *message) {
     LCD_DrawText(LCD_KITCHEN, 40, 60, 440, 170, message, 0x0000, SPEECH_BG_COLOR, 2, LCD_ALIGN_LEFT);
 }
 
-
 /****************************************************************************
  Function
    KitchenDisplay_ShowInactiveMessage
