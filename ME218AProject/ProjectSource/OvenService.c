@@ -4,55 +4,82 @@
    OvenService.c
 
  Description
-   This is the Oven sub-service for the ME218A Project
+   State machine managing the oven phase of the cooking game.
 
- Notes
+   Handles oven button events and timed baking stages,
+   transitioning through yellow, green, and red phases.
+
+   Calculates the oven score based on when baking stops
+   and reports the result to GameService.
+
+   Supports manual oven shutdown and automatic completion
+   when the final baking stage expires.
 
  History
- When           Who     What/Why
- -------------- ---     --------
- 11/17/26      MS      Start coding
+    When           Who     What/Why
+    -------------- ---     --------
+    11/16/26       XZ      Start coding
+    11/17/26       MS      Merge and edit to fit main code
+    11/19/26       MS      Refactoring
 ****************************************************************************/
 
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "GameService.h"
 #include "OvenService.h"
 
-// Hardware
+// Standard Libraries
 #include <stdint.h>
 #include <stdbool.h>
 
 // Event & Services Framework
 #include "ES_Configure.h"
 #include "ES_Framework.h"
-#include "ES_Timers.h"
-#include "dbprintf.h"
+
+// Game Service
+#include "GameService.h"
+
+// Hardware
 #include "Button_HAL.h"
+
+// Display
 #include "KitchenDisplay.h"
 
+// Debugging
+#include "dbprintf.h"
+
 /*---------------------------- Module Defines -----------------------------*/
-#define OVEN_BUTTON BUTTON_OVEN
-#define YELLOW_TIME 4000u
-#define GREEN_TIME 2000u          // 2 seconds for green time
-#define RED_TIME 4000u
+
+// Baking stage durations (milliseconds)
+#define YELLOW_TIME 4000u       // Yellow stage: 4 seconds
+#define GREEN_TIME 2000u        // Green stage: 2 seconds
+#define RED_TIME 4000u          // Red stage: 4 seconds
 
 /*--------------------------- Module Variables ----------------------------*/
-// module level Priority variable
+
+// Event framework and state machine
 static uint8_t MyPriority;
 static OvenState_t CurrentState;
 
-//Private Function Prototypes
+
+/*----------------------- Private Function Prototypes ----------------------*/
 static void StopOven(void);
 
 /*------------------------------ Module Code ------------------------------*/
-
 /****************************************************************************
  Function
    InitOvenService
 
+ Parameters
+   Priority: Service priority assigned by the event framework
+
+ Returns
+   bool: True after successful initialization
+
  Description
-   Initializes the oven state machine
+   Stores the assigned service priority and initializes the
+   oven state machine to OVEN_INACTIVE.
+
+   Prints an initialization message to the debug terminal.
 ****************************************************************************/
 bool InitOvenService(uint8_t Priority) {
 
@@ -64,12 +91,19 @@ bool InitOvenService(uint8_t Priority) {
     return true;
 }
 
+
 /****************************************************************************
  Function
    PostOvenService
 
+ Parameters
+   ThisEvent: Event to post to the oven service queue
+
+ Returns
+   bool: True if successfully queued, false otherwise
+
  Description
-   Posts an event to the oven service queue
+   Posts an event to the oven service's event queue.
 ****************************************************************************/
 bool PostOvenService(ES_Event_t ThisEvent) {
     return ES_PostToService(MyPriority, ThisEvent);
@@ -79,29 +113,47 @@ bool PostOvenService(ES_Event_t ThisEvent) {
  Function
    RunOvenService
 
+ Parameters
+   ThisEvent: Event to process
+
+ Returns
+   ES_Event_t: ES_NO_EVENT after processing the event
+
  Description
-   Runs the oven state machine
+   Processes events for the oven state machine.
+
+   Handles oven activation, button input, and timed transitions
+   between the yellow, green, and red baking stages.
+
+   Ends baking when the oven button is pressed or the final
+   baking timer expires, and reports the resulting score
+   to GameService.
+
+   Global reset handling occurs before state-specific processing.
 ****************************************************************************/
 ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
-
     ES_Event_t ReturnEvent;
-    ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
+    ReturnEvent.EventType = ES_NO_EVENT; // assuming no errors
 
-    // if received instruction to reset, return oven to inactive state
+    /*----------------------- Global Event Handlers ------------------------*/
+
+    // On reset, stop the oven timer and return to inactive state.
     if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == OVEN_INACTIVE) {
         ES_Timer_StopTimer(OVEN_TIMER);
         CurrentState = OVEN_INACTIVE;
-        return ReturnEvent;
     }
+
+    /*--------------------------- State Machine ----------------------------*/
 
     switch (CurrentState) {
 
+        // Oven is inactive until GameService begins oven phase
         case OVEN_INACTIVE:
             switch (ThisEvent.EventType) {
 
                 case ES_MOVE_STATE:
-                    DB_printf("Starting Oven Wait\r\n");
-                    // from main game state, ready to start oven
+
+                    // GameService requests the oven phase to begin
                     if (ThisEvent.EventParam == OVEN_WAIT_START) {
                         CurrentState = OVEN_WAIT_START;
                     }
@@ -110,19 +162,22 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
+        // Wait for user to press oven button
         case OVEN_WAIT_START:
             switch (ThisEvent.EventType) {
 
-                // User presses oven button to start baking
                 case ES_BUTTON:
-                    if (ThisEvent.EventParam == OVEN_BUTTON) {
+
+                    // User presses oven button
+                    if (ThisEvent.EventParam == BUTTON_OVEN) {
+
+                        // Begin yellow baking stage
                         KitchenDisplay_ShowMessage("Oven State: YELLOW!");
-                        // Move to yellow stage and start timer
                         CurrentState = OVEN_YELLOW;
                         ES_Timer_InitTimer(OVEN_TIMER, YELLOW_TIME);
+
                         DB_printf("Oven started: Yellow\r\n");
                     }
                     break;
@@ -130,26 +185,26 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
+        // Yellow baking stage
         case OVEN_YELLOW:
             switch (ThisEvent.EventType) {
 
-                // User stops oven while yellow
                 case ES_BUTTON:
 
-                    if (ThisEvent.EventParam == OVEN_BUTTON) {
+                    // User presses oven button during this stage
+                    if (ThisEvent.EventParam == BUTTON_OVEN) {
 
-                        // Stop the timer, calculate results, go back to main game
+                        // End baking and report the score
                         StopOven();
                         DB_printf("Oven stopped: Yellow\r\n");
                     }
                     break;
 
-                // Yellow stage finished, move to green
                 case ES_TIMEOUT:
 
+                    // Yellow stage finished, move to green
                     if (ThisEvent.EventParam == OVEN_TIMER) {
                         KitchenDisplay_ShowMessage("Oven State: GREEN!");
                         CurrentState = OVEN_GREEN;
@@ -162,21 +217,20 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
-
+        
+        // Green baking stage
         case OVEN_GREEN:
             switch (ThisEvent.EventType) {
 
-                // User stops oven while green
                 case ES_BUTTON:
 
-                    if (ThisEvent.EventParam == OVEN_BUTTON) {
+                    // User presses oven button during this stage
+                    if (ThisEvent.EventParam == BUTTON_OVEN) {
 
-                        // Stop the timer, calculate results, go back to main game
+                        // End baking and report the score
                         StopOven();
                         DB_printf("Oven stopped: Green\r\n");
-
                     }
                     break;
 
@@ -184,7 +238,6 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 case ES_TIMEOUT:
 
                     if (ThisEvent.EventParam == OVEN_TIMER) {
-
                         KitchenDisplay_ShowMessage("Oven State: RED!");
                         CurrentState = OVEN_RED;
                         ES_Timer_InitTimer(OVEN_TIMER, RED_TIME);
@@ -199,26 +252,25 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
 
             break;
 
+        // Red baking stage
         case OVEN_RED:
             switch (ThisEvent.EventType) {
 
-                // User stops oven while red
                 case ES_BUTTON:
 
-                    if (ThisEvent.EventParam == OVEN_BUTTON) {
+                    // User presses oven button during this stage
+                    if (ThisEvent.EventParam == BUTTON_OVEN) {
 
-                        // Stop the timer, calculate results, go back to main game
+                        // End baking and report the score
                         StopOven();
                         DB_printf("Oven stopped: Red\r\n");
                     }
                     break;
 
-                // Red stage finished, automatically end baking
                 case ES_TIMEOUT:
 
+                    // Red stage expired; automatically end baking, report score, and go back to main game
                     if (ThisEvent.EventParam == OVEN_TIMER) {
-
-                        // Calculate results, go back to main game
                         StopOven();
                         DB_printf("Oven finished: Red\r\n");
                     }
@@ -227,7 +279,6 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
         default:
@@ -237,13 +288,25 @@ ES_Event_t RunOvenService(ES_Event_t ThisEvent) {
     return ReturnEvent;
 }
 
+/*---------------------------- Private Helpers ----------------------------*/
+/****************************************************************************
+ Function
+   StopOven
+
+ Description
+   Stops the oven timer and calculates the score based on
+   the current baking stage.
+
+   Posts the oven score to GameService and returns the
+   oven state machine to OVEN_INACTIVE.
+****************************************************************************/
 static void StopOven(void) {
 
     // Stop oven timer
     ES_Timer_StopTimer(OVEN_TIMER);
 
+    // Calculate the score based on the state the oven was stopped
     uint8_t score = 0;
-
     switch (CurrentState) {
         case OVEN_YELLOW:
             score = 2;
@@ -261,13 +324,11 @@ static void StopOven(void) {
             break;
     }
 
-    DB_printf("Stopped at %d", CurrentState);
-
-    // Send current oven state to main game
-    ES_Event_t OvenEvent;
-    OvenEvent.EventType = ES_SCORE;
-    OvenEvent.EventParam = score;
-    PostGameService(OvenEvent);
+    // Report oven score to GameService
+    ES_Event_t GameEvent;
+    GameEvent.EventType = ES_SCORE;
+    GameEvent.EventParam = score;
+    PostGameService(GameEvent);
 
     // Return oven to inactive state
     CurrentState = OVEN_INACTIVE;
