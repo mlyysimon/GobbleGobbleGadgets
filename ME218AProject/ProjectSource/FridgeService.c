@@ -3,22 +3,25 @@
    FridgeService.c
 
  Description
-   This is the Fridge sub-service for the ME218A Project
+    State machine managing ingredient selection and quantity entry
+    during the fridge phase of the cooking game.
 
- Notes
+    Handles fridge door events, joystick navigation, ingredient
+    purchasing, quantity selection, and scoring.
+
+    Updates the fridge display based on user interactions and
+    reports completion and scoring results to GameService.
 
  History
- When           Who     What/Why
- -------------- ---     --------
- 11/16/26.      MS      Start coding
+    When           Who     What/Why
+    -------------- ---     --------
+    11/16/26       MS      Start coding
 ****************************************************************************/
 /*----------------------------- Include Files -----------------------------*/
 // This module
-#include "../ProjectHeaders/GameService.h"
-#include "../ProjectHeaders/FridgeService.h"
+#include "FridgeService.h"
 
-// Hardware
-#include <xc.h>
+// Standard Libraries
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,35 +29,74 @@
 // Event & Services Framework
 #include "ES_Configure.h"
 #include "ES_Framework.h"
-#include "dbprintf.h"
+
+// Game Service
+#include "GameService.h"
+
+// Displays
 #include "LCD_HAL.h"
 #include "KitchenDisplay.h"
 #include "FridgeDisplay.h"
+
+// Hardware
 #include "Joystick_HAL.h"
 #include "Button_HAL.h"
 #include "IR_HAL.h"
 
+// Debugging
+#include "dbprintf.h"
+
 /*----------------------------- Module Defines ----------------------------*/
-#define MESSAGE_TIME 3000
-#define QUANTITY_BAR_WIDTH 230
-#define QUANTITY_UPDATE_TIME 50
-#define QUANTITY_ACTIVITY_THRESHOLD 10
-#define NUM_CORRECT 5
-#define JOYSTICK_ADC_MIN 150
-#define JOYSTICK_ADC_MAX 900
+
+// Timer durations (milliseconds)
+#define MESSAGE_TIME                    3500u       // Fridge warning message duration
+#define QUANTITY_UPDATE_TIME            50u         // Joystick quantity polling interval
+
+// Ingredient configuration
+#define NUM_CORRECT                     5u          // Number of required recipe ingredients
+
+// Quantity selection
+#define QUANTITY_BAR_WIDTH              230u        // Maximum quantity bar width (pixels)
+#define QUANTITY_ACTIVITY_THRESHOLD     10u         // Minimum ADC change to register user activity
+
+// Joystick ADC calibration
+#define JOYSTICK_ADC_MIN                150u        // Minimum usable ADC reading
+#define JOYSTICK_ADC_MAX                900u        // Maximum usable ADC reading
 
 /*---------------------------- Module Variables ---------------------------*/
-//module level Priority variable
+// Event framework and state machine
 static uint8_t MyPriority;
 static FridgeState_t CurrentState;
-static uint16_t lastQuantityADC;
-static uint8_t selectedIngredient; // user selection
-static uint16_t currentQuantity;
-static bool purchased[FRIDGE_NUM_INGREDIENTS];
-static char quantities[FRIDGE_NUM_INGREDIENTS][QUANTITY_LENGTH + 1];
-static bool continueSelected;
 
-static const char *const IngredientUnits[FRIDGE_NUM_INGREDIENTS] = {
+// Ingredient selection
+static uint8_t selectedIngredient;                                      // Currently highlighted ingredient
+static bool purchased[FRIDGE_NUM_INGREDIENTS];                          // Purchase status of each ingredient
+static bool continueSelected;                                           // True if player chooses to select more ingredients
+
+// Quantity selection
+static uint16_t currentQuantity;                                        // Quantity mapped from joystick position
+static uint16_t lastQuantityADC;                                        // Last ADC reading used for activity detection
+static char quantities[FRIDGE_NUM_INGREDIENTS][QUANTITY_LENGTH + 1];    // Quantity purchased for each ingredient (strings)
+
+/*
+ * Ingredient configuration:
+ *
+ * IngredientUnits, maxQuantities, quantitySteps, and correctPurchase
+ * are indexed by the ingredient identifiers defined in FridgeDisplay.h.
+ *
+ * Each index corresponds to the same ingredient across all four arrays.
+ * The ordering must remain consistent with the fridge display layout.
+ *
+ * correctQuantities contains only the five required recipe ingredients
+ * in their original display order:
+ * Pumpkin, Butter, Flour, Eggs, Milk.
+ *
+ * If ingredients are added or reordered, update these arrays together
+ * to preserve their index relationships.
+ */
+
+// Displayed units for each ingredient
+static const char *const IngredientUnits[FRIDGE_NUM_INGREDIENTS] = {    
     "grams",        // pumpkin
     "grams",        // sweet potato
     "tbsp",         // butter
@@ -62,20 +104,22 @@ static const char *const IngredientUnits[FRIDGE_NUM_INGREDIENTS] = {
     "turkeys",      // turkey
     "grams",        // flour
     "eggs",         // eggs
-    "fl oz"        // milk
+    "fl oz"         // milk
 };
 
+// Maximum selectable quantity for each ingredient
 static const uint16_t maxQuantities[FRIDGE_NUM_INGREDIENTS] = {
     600,       // pumpkin
     600,       // sweet potato
-    12,         // butter
-    20,         // broccoli
-    5,          // turkey
-    500,        // flour
-    12,         // eggs
-    32        // milk
+    12,        // butter
+    20,        // broccoli
+    5,         // turkey
+    500,       // flour
+    12,        // eggs
+    32         // milk
 };
 
+// Allowed quantity increments for each ingredient
 static const uint8_t quantitySteps[FRIDGE_NUM_INGREDIENTS] = {
     10,  // pumpkin (grams)
     10,  // sweet potato (grams)
@@ -87,6 +131,7 @@ static const uint8_t quantitySteps[FRIDGE_NUM_INGREDIENTS] = {
     1    // milk (fl oz)
 };
 
+// True for ingredients required by the pumpkin pie recipe
 static const bool correctPurchase[FRIDGE_NUM_INGREDIENTS] = {
     true,        // pumpkin
     false,       // sweet potato
@@ -98,35 +143,46 @@ static const bool correctPurchase[FRIDGE_NUM_INGREDIENTS] = {
     true         // milk
 };
 
+// Required quantities for the pumpkin pie recipe
 static const uint16_t correctQuantities[NUM_CORRECT] = {
     480,       // pumpkin
     8,         // butter
-    170,        // flour
+    170,       // flour
     2,         // eggs
-    12        // milk
+    12         // milk
 };
 
-// Private Function Prototypes
+/*----------------------- Private Function Prototypes ----------------------*/
+// Map joystick ADC readings to ingredient quantity and bar width
 static uint16_t GetJoystickQuantity(uint16_t adc);
+static uint16_t GetQuantityBarWidth(uint16_t adc);
+
+// Validate ingredient purchases and calculate fridge score
 static bool HasPurchasedIngredients(void);
 static uint8_t CalculateFridgeScore(void);
-static uint16_t GetQuantityBarWidth(uint16_t adc);
 
 /*------------------------------ Module Code ------------------------------*/
 /****************************************************************************
  Function
-     InitFridgeService
+   InitFridgeService
 
  Parameters
-     uint8_t : the priorty of this service
+   Priority: Service priority assigned by the event framework
 
  Returns
-     bool, false if error in initialization, true otherwise
+   bool: True after successful initialization
 
  Description
-     Saves away the priority, and does any
-     other required initialization for this service
+   Stores the assigned service priority and initializes the
+   fridge state machine to FRIDGE_INACTIVE.
+
+   Prints an initialization message to the debug terminal.
+
+ Notes
+   Ingredient selection parameters and the fridge display
+   are initialized when the fridge phase begins.
 ****************************************************************************/
+
 bool InitFridgeService(uint8_t Priority) {
   MyPriority = Priority;
   CurrentState = FRIDGE_INACTIVE;
@@ -136,82 +192,106 @@ bool InitFridgeService(uint8_t Priority) {
   return true;
 }
 
+
 /****************************************************************************
  Function
-     PostFridgeService
+   PostFridgeService
 
  Parameters
-     ES_Event ThisEvent ,the event to post to the queue
+   ThisEvent: Event to post to the fridge service queue
 
  Returns
-     bool false if the Enqueue operation failed, true otherwise
+   bool: True if successfully queued, false otherwise
 
  Description
-     Posts an event to this state machine's queue
+   Posts an event to the fridge service's event queue.
 ****************************************************************************/
 bool PostFridgeService(ES_Event_t ThisEvent) {
   return ES_PostToService(MyPriority, ThisEvent);
 }
 
+
 /****************************************************************************
  Function
-    RunFridgeService
+   RunFridgeService
 
  Parameters
-   ES_Event : the event to process
+   ThisEvent: Event to process
 
  Returns
-   ES_Event, ES_NO_EVENT if no error ES_ERROR otherwise
+   ES_Event_t: ES_NO_EVENT after processing the event
 
  Description
-   add your description here
+   Processes incoming events for the fridge state machine.
+
+   Handles fridge door detection, ingredient navigation,
+   quantity adjustment, purchase confirmation, and scoring.
+
+   Updates the fridge and kitchen displays as needed and
+   communicates player activity, scoring, and completion
+   events to GameService.
+
+   Global event handling occurs before state-specific processing.
 ****************************************************************************/
 ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
     ES_Event_t ReturnEvent;
-    ReturnEvent.EventType = ES_NO_EVENT; // assume no errors
+    ReturnEvent.EventType = ES_NO_EVENT; // assuming no errors
 
-    // if received instruction to reset, move back to fridge inactive state and reset display
+    /*----------------------- Global Event Handlers ------------------------*/
+
+    // On reset, stop fridge timers and clear the display.
     if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == FRIDGE_INACTIVE) {
-        CurrentState = FRIDGE_INACTIVE;
         ES_Timer_StopTimer(F_MESSAGE_TIMER);
         ES_Timer_StopTimer(F_QUANTITY_TIMER);
-        LCD_FillScreen(LCD_FRIDGE, 0x0000);
+
+        // Skip the screen clear if the fridge is already inactive.
+        if (CurrentState != FRIDGE_INACTIVE) {
+            LCD_FillScreen(LCD_FRIDGE, 0x0000);
+        }
+
+        CurrentState = FRIDGE_INACTIVE;
     }
 
-    // if the door is being moved by the user, refresh inactivity timer
-    if ((ThisEvent.EventType == ES_DOOR_OPEN || ThisEvent.EventType == ES_DOOR_CLOSED) && (CurrentState != FRIDGE_INACTIVE && CurrentState != FRIDGE_WAIT_CLOSE)) {
+    // Report door-open and door-close events as player activity during ingredient selection, refreshing GameService's inactivity timer.
+    if ((ThisEvent.EventType == ES_DOOR_OPEN || ThisEvent.EventType == ES_DOOR_CLOSED) 
+        && (CurrentState != FRIDGE_INACTIVE && CurrentState != FRIDGE_WAIT_CLOSE)) {
         ES_Event_t ActivityEvent;
         ActivityEvent.EventType = ES_USER_ACTIVITY;
         ActivityEvent.EventParam = 0;
         PostGameService(ActivityEvent);
     }
 
+    /*--------------------------- State Machine ----------------------------*/
+
     switch (CurrentState) {
+
+        // Fridge is inactive until GameService begins ingredient selection
         case FRIDGE_INACTIVE:
             switch (ThisEvent.EventType) {
 
                 case ES_MOVE_STATE:
 
-                    // from main game state, ready to start fridge
+                    // GameService requests the fridge phase to begin
                     if (ThisEvent.EventParam == FRIDGE_WAIT_OPEN) {
                         
-                        // Reset all parameters for new game
+                        // Clear previous purchases and quantity selections
                         for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
                             purchased[i] = false;
                             quantities[i][0] = '\0';
                         }
 
+                        // Reset ingredient navigation and quantity selection
                         selectedIngredient = FRIDGE_PUMPKIN;
                         lastQuantityADC = 0;
                         currentQuantity = 0;
                         continueSelected = false;
 
-                        // Move to next state
+                        // Initialize the fridge display and wait for the door to open
                         CurrentState = FRIDGE_WAIT_OPEN;
                         FridgeDisplay_Init(purchased, quantities);
                         DB_printf("Fridge entered WAIT_OPEN\r\n");
 
-                        // If door is already open, continue
+                        // If the door is already open, post a door event to begin selection
                         if (DoorIsOpen()) {
                             ES_Event_t DoorEvent;
                             DoorEvent.EventType = ES_DOOR_OPEN;
@@ -224,41 +304,42 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
-
+        
+        // Wait for the fridge door to open before allowing ingredient selection
         case FRIDGE_WAIT_OPEN:
             switch (ThisEvent.EventType) {
 
+                // Door has opened, enable ingredient selection
                 case ES_DOOR_OPEN:
                     DB_printf("\rOpened\r\n");
-                    // move to next state
                     CurrentState = FRIDGE_SELECT_INGREDIENT;
+                    break;
 
                 default:
                     break;
             }
-
             break;
 
+        // Selecting an ingredient to purchase
         case FRIDGE_SELECT_INGREDIENT:
             switch (ThisEvent.EventType) {
 
-                // User attempts to close the fridge
+                // If the door closes before ingredient selection is complete, display a warning without changing the fridge state.
                 case ES_DOOR_CLOSED:
-                    // display a warning message on the kitchen display, set a message timer
                     KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
                     ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     break;
 
-                // User is moving joystick to select ingredients
+                // If the user is moving joystick, update the display with new selected ingredients
                 case ES_JOYSTICK: {
                     DB_printf("\rJoystick moving\r\n");
 
-                    // track ingredient they're currently on
+                    // Track the candidate selection without modifying the current selection
                     uint8_t nextIngredient = selectedIngredient;
 
-                    // based on joystick deflection, change selected ingredient
+                    // Navigate the two-column ingredient grid using joystick direction.
+                    // Vertical movement changes the index by 2; horizontal movement by 1.
                     switch (ThisEvent.EventParam) {
                         case JOY_UP:
                             if (selectedIngredient >= 2) {
@@ -288,7 +369,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                             break;
                     }
                     
-                    // if the joystick was moved, make the new ingredient the selected ingredient and display highlighted border
+                    // Update the highlighted ingredient only if the selection changed.
                     if (nextIngredient != selectedIngredient) {
                         selectedIngredient = nextIngredient;
                         FridgeDisplay_SetSelection(selectedIngredient, purchased);
@@ -296,61 +377,64 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 }
                     break;
             
+                
                 case ES_BUTTON: {
 
-                    // User selects this ingredient
+                    // Action button confirms the highlighted ingredient.
                     if (ThisEvent.EventParam == BUTTON_ACTION) {
-                        // Get the current joystick state
-                        uint16_t adc = Joystick_ReadX();
                         
-                        // track last ADC state
+                        // Read joystick position and save the initial ADC value for subsequent activity detection.
+                        uint16_t adc = Joystick_ReadX();
                         lastQuantityADC = adc;
 
-                        // calculate the quantity and the bar fill amount according to the state  
+                        // Calculate the initial quantity and corresponding bar width 
                         currentQuantity = GetJoystickQuantity(adc);
                         uint16_t barWidth = GetQuantityBarWidth(adc);
 
-                        // move to quantity selection state and show new screen
+                        // Enter quantity selection and initialize its display
                         CurrentState = FRIDGE_SELECT_QUANTITY;
                         FridgeDisplay_ShowQuantity(selectedIngredient,IngredientUnits[selectedIngredient], currentQuantity, barWidth);
 
-                        // start a timer to keep updating quantity from joystick movement
+                        // Begin periodic joystick polling for quantity adjustment.
                         ES_Timer_InitTimer(F_QUANTITY_TIMER, QUANTITY_UPDATE_TIME);
                     }
                 }
                     break;
                 
+                
                 case ES_TIMEOUT:
-                    // if a warning message was sent, return to fridge bitmap when done reading
+                    
+                    // If user attempted to close the door and triggers a warning message, restore the fridge hint
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
                     }
+                    break;
 
                 default:
                     break;
             }
-
             break;
 
+        // Select the quantity of the chosen ingredient to purchase
         case FRIDGE_SELECT_QUANTITY:
             switch (ThisEvent.EventType) {
 
-                // User attempts to close the fridge
+                // If the door closes before quantity selection is complete, display a warning without changing the fridge state.
                 case ES_DOOR_CLOSED:
-                    // Display a warning message in the kitchen display and set a timer for reading the message
                     KitchenDisplay_ShowMessage("Huh? How many did you need?");
                     ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                     break;
                 
                 case ES_TIMEOUT:
-                    // Check joystick position
+                    
+                    // Check joystick position after every 50 ms
                     if (ThisEvent.EventParam == F_QUANTITY_TIMER) {
-                        // Read current joystick position
+                        
+                        // Read the current joystick position
                         uint16_t adc = Joystick_ReadX();
 
-                        // Check whether joystick moved significantly, refresh inactivity timer
+                        // Report significant joystick movement since the last registered activity to GameService to refresh the inactivity timer
                         if (abs(adc - lastQuantityADC) >= QUANTITY_ACTIVITY_THRESHOLD) {
-
                             ES_Event_t ActivityEvent;
                             ActivityEvent.EventType = ES_USER_ACTIVITY;
                             ActivityEvent.EventParam = 0;
@@ -359,41 +443,40 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                             lastQuantityADC = adc;
                         }
 
-                        // Calculate quantity and bar width
+                        // Convert joystick position to ingredient quantity and bar width
                         currentQuantity = GetJoystickQuantity(adc);
                         uint16_t barWidth = GetQuantityBarWidth(adc);
 
-                        // Update only changed regions of the screen
+                        // Refresh the quantity display and schedule the next ADC reading.
                         FridgeDisplay_UpdateQuantity(currentQuantity, barWidth);
-
-                        // Restart timer for next update
                         ES_Timer_InitTimer(F_QUANTITY_TIMER, QUANTITY_UPDATE_TIME);
 
-                    // if door was closed and a message sent, go back to showing fridge icon
+                    // If user attempted to close the door and triggers a warning message, restore the fridge hint
                     } else if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
                     }
                     break;
 
                 case ES_BUTTON: {
-                    // user confirmed amount they wanted
+                    
+                    // Action button confirms the ingredient quantity
                     if (ThisEvent.EventParam == BUTTON_ACTION) {
-                        // stop checking for quantity updates
+
+                        // Stop joystick polling
                         ES_Timer_StopTimer(F_QUANTITY_TIMER);
                         
-                        // if quantity is set to 0, treat as removing ingredient
+                        // A quantity of zero removes the ingredient; otherwise, save its purchase status and quantity.
                         if (currentQuantity == 0) {
                             purchased[selectedIngredient] = false;
                             quantities[selectedIngredient][0] = '\0';
                         } else {
-                            // Save purchased ingredients
                             purchased[selectedIngredient] = true;
                             snprintf(quantities[selectedIngredient], sizeof(quantities[selectedIngredient]), "%u %s", (unsigned int)currentQuantity, IngredientUnits[selectedIngredient]);
                         }
                         
-                        // Move to Fridge choice state and screen
+                        // Ask whether the player wants to select another ingredient.
                         CurrentState = FRIDGE_CHOICE;
-                        continueSelected = false;
+                        continueSelected = false;   // defaults to no
                         FridgeDisplay_ShowChoice();
                     }
                 }
@@ -402,24 +485,27 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
+        // Ask whether user wants to select more ingredients or finish the fridge phase
         case FRIDGE_CHOICE:
             switch (ThisEvent.EventType) {
 
+                // If the door closes before selecting a choice, display a warning message on the kitchen screen
                 case ES_DOOR_CLOSED: {
                     KitchenDisplay_ShowMessage("You're not quite done with the fridge yet.");
                     ES_Timer_InitTimer(F_MESSAGE_TIMER, MESSAGE_TIME);
                 }
                     break;
                 
+                // If user attempted to close the door and triggered a warning message, restore the fridge hint
                 case ES_TIMEOUT:
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowImage(BITMAP_FRIDGE_OPEN);
                     }
                     break;
 
+                // Move between continuing ingredient selection (up) and finishing the fridge phase (down)
                 case ES_JOYSTICK:
                     if (ThisEvent.EventParam == JOY_UP) {
                         continueSelected = true;
@@ -433,33 +519,41 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                     break;
 
                 case ES_BUTTON:
+
+                    // Pressing the action button confirms selection
                     if (ThisEvent.EventParam == BUTTON_ACTION) {
+
+                        // If continuing, return to the ingredient selection screen
                         if (continueSelected) {
                             CurrentState = FRIDGE_SELECT_INGREDIENT;
                             FridgeDisplay_ShowIngredients(purchased, quantities);
-                        } else {
-                            // check if there are purchased ingredients
-                            if (HasPurchasedIngredients()) {
-                                // get score based off of ingredients gotten and their quantity
-                                uint8_t score = CalculateFridgeScore();
 
-                                // post to main game what score is
+                        // If exiting, check for at least one purchased ingredient
+                        } else {
+
+                            // If at least one ingredient is purchased, report score and prepare to exit fridge phase
+                            if (HasPurchasedIngredients()) {
+
+                                // Calculate and report fridge score to the GameService
+                                uint8_t score = CalculateFridgeScore();
                                 ES_Event_t ScoreEvent;
                                 ScoreEvent.EventType = ES_SCORE;
                                 ScoreEvent.EventParam = score;
                                 PostGameService(ScoreEvent);
 
-                                // move to waiting for fridge door to close and display an image for that
+                                // Prompt the user to close the fridge
                                 CurrentState = FRIDGE_WAIT_CLOSE;
                                 FridgeDisplay_CloseDoor();
 
-                                // If door is already closed, finish the fridge stage
+                                // If the door was already closed, post a door event to finish
                                 if (!DoorIsOpen()) {
                                     ES_Event_t DoorEvent;
                                     DoorEvent.EventType = ES_DOOR_CLOSED;
                                     DoorEvent.EventParam = 0;
                                     PostFridgeService(DoorEvent);
                                 }
+
+                            // If the user has not purchased any ingredients, display a warning message
                             } else {
                                 KitchenDisplay_ShowMessage("Hmm... strange... looks like you haven't selected any ingredients.");
                             }
@@ -471,29 +565,32 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
+        // Wait for the fridge door to close before advancing to the next phase
         case FRIDGE_WAIT_CLOSE:
             switch (ThisEvent.EventType) {
 
                 case ES_DOOR_CLOSED: {
-                    // Stop everything and move to inactive
+                    
+                    // Stop the message timer and deactivate the fridge service
                     ES_Timer_StopTimer(F_MESSAGE_TIMER);
                     CurrentState = FRIDGE_INACTIVE;
                     
-                    // Post main state to move to the next state
-                    ES_Event_t ThisEvent;
-                    ThisEvent.EventType = ES_MOVE_STATE;
-                    ThisEvent.EventParam = GAME_MIXER;
-                    PostGameService(ThisEvent);
+                    // Notify the GameService that the fridge state is complete
+                    ES_Event_t GameEvent;
+                    GameEvent.EventType = ES_MOVE_STATE;
+                    GameEvent.EventParam = GAME_MIXER;
+                    PostGameService(GameEvent);
 
-                    // Turn fridge "off"
+                    // Clear the fridge display
                     LCD_FillScreen(LCD_FRIDGE, 0x0000);
                 }
                     break;
 
                 case ES_TIMEOUT:
+
+                    // Remind the player to close the door when the timer expires
                     if (ThisEvent.EventParam == F_MESSAGE_TIMER) {
                         KitchenDisplay_ShowMessage("HEY, CLOSE THE FRIDGE! ELECTRICITY IS EXPENSIVE!");
                     }
@@ -502,7 +599,6 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                 default:
                     break;
             }
-
             break;
 
         default:
@@ -512,17 +608,27 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
     return ReturnEvent;
 }
 
-// Private Helpers
-
+/*---------------------------- Private Helpers ----------------------------*/
 /****************************************************************************
  Function
-  GetJoystickQuantity
+   GetJoystickQuantity
+
+ Parameters
+   adc: Joystick ADC reading
+
+ Returns
+   uint16_t: Selected quantity for the current ingredient
 
  Description
-  Convert adc readings to quantity
+   Converts a joystick ADC reading into an ingredient quantity.
+
+   Clamps the ADC reading to the usable range and scales it
+   according to the selected ingredient's maximum quantity
+   and allowed increment.
+
+   Rounds to the nearest valid quantity increment.
 ****************************************************************************/
 static uint16_t GetJoystickQuantity(uint16_t adc) {
-
     uint16_t maxQuantity = maxQuantities[selectedIngredient];
     uint16_t step = quantitySteps[selectedIngredient];
 
@@ -540,33 +646,60 @@ static uint16_t GetJoystickQuantity(uint16_t adc) {
     // Calculate number of quantity increments
     uint16_t numSteps = maxQuantity / step;
 
-    // Round to nearest increment
-    uint16_t selectedStep =
-        ((uint32_t)normalizedADC * numSteps + adcRange / 2) / adcRange;
+    // Round the normalized ADC position to the nearest quantity step
+    uint16_t selectedStep = ((uint32_t)normalizedADC * numSteps + adcRange / 2) / adcRange;
 
+    // Convert the selected step into the ingredient quantity
     return selectedStep * step;
-}
-
-static uint16_t GetQuantityBarWidth(uint16_t adc) {
-
-    if (adc <= JOYSTICK_ADC_MIN) {
-        return 0;
-    }
-
-    if (adc >= JOYSTICK_ADC_MAX) {
-        return QUANTITY_BAR_WIDTH;
-    }
-
-    return ((uint32_t)(adc - JOYSTICK_ADC_MIN) * QUANTITY_BAR_WIDTH)
-           / (JOYSTICK_ADC_MAX - JOYSTICK_ADC_MIN);
 }
 
 /****************************************************************************
  Function
-  HasPurchasedIngredients
+   GetQuantityBarWidth
+
+ Parameters
+   adc: Joystick ADC reading
+
+ Returns
+   uint16_t: Quantity bar width in pixels
 
  Description
-  Checks if user has purchased ingredients, returns bool
+   Maps the joystick ADC reading to a quantity bar width (in pixels)
+   between zero and QUANTITY_BAR_WIDTH.
+
+   Readings outside the usable ADC range are clamped
+   to the minimum or maximum bar width.
+****************************************************************************/
+static uint16_t GetQuantityBarWidth(uint16_t adc) {
+
+    // Clamp joystick reading to usable range
+    if (adc <= JOYSTICK_ADC_MIN) {
+        return 0;
+    } else if (adc >= JOYSTICK_ADC_MAX) {
+        return QUANTITY_BAR_WIDTH;
+    }
+
+    // Normalize ADC to start at zero
+    uint16_t normalizedADC = adc - JOYSTICK_ADC_MIN;
+    uint16_t adcRange = JOYSTICK_ADC_MAX - JOYSTICK_ADC_MIN;
+    
+    // Scale the normalized ADC reading to the quantity bar width
+    return ((uint32_t)normalizedADC * QUANTITY_BAR_WIDTH) / adcRange;
+}
+
+/****************************************************************************
+ Function
+   HasPurchasedIngredients
+
+ Returns
+   bool: True if at least one ingredient was purchased,
+         false otherwise
+
+ Description
+   Checks the purchase status of all fridge ingredients.
+
+   Used to prevent the player from finishing the fridge
+   phase without purchasing any ingredients.
 ****************************************************************************/
 static bool HasPurchasedIngredients(void) {
     for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
@@ -580,61 +713,77 @@ static bool HasPurchasedIngredients(void) {
 
 /****************************************************************************
  Function
-  CalculateFridgeScore
+    CalculateFridgeScore
+
+ Returns
+    uint8_t: Combined ingredient and quantity score (0, 1, 10, or 11)
 
  Description
-  Calculates score of ingredients gotten and the correct quantities
+    Evaluates the player's ingredient purchases and quantities
+    against the pumpkin pie recipe.
+
+    Ingredient selection:
+        +10 = All required ingredients purchased and no extras
+
+    Quantity selection:
+        +1 = All purchased required ingredients have correct
+            quantities, with at least one required ingredient purchased
+
+    Returns the combined score for GameService to use when
+    evaluating the overall cooking game result.
 ****************************************************************************/
 static uint8_t CalculateFridgeScore(void) {
+    // Assume both scoring criteria are satisfied until a mismatch is found
     bool purchaseCorrect = true;
     bool quantitiesCorrect = true;
+
+    // Track whether at least one required ingredient was purchased
     bool hasCorrectPurchased = false;
+
+    // Index into correctQuantities, which excludes optional ingredients
     uint8_t quantityIndex = 0;
+
+    // Store the integer value of the quantity
     uint16_t number;
 
+    // Looping through all ingredients
     for (uint8_t i = 0; i < FRIDGE_NUM_INGREDIENTS; i++) {
 
-        // Check whether the ingredient selection is correct
+        // // Verify each ingredient's purchase status matches the recipe.
         if (purchased[i] != correctPurchase[i]) {
             purchaseCorrect = false;
         }
 
-        // if this is a correct ingredient
+        // Check quantities only for the required recipe ingredients
         if (correctPurchase[i]) {
 
-            // if this ingredient was grabbed
+            // Evaluate the quanitity only if the required ingredient was purchased
             if (purchased[i]) {
 
-                // mark correct
+                // At least one correct ingredient was purchased
                 hasCorrectPurchased = true;
 
-                // convert the amount they purchased to integer
+                // Extract the integer value of the amount purchased from the stored string
                 number = atoi(quantities[i]);
 
-                // if the number is not equal to expected, set incorrect
+                // Compare the purchased quantity against the expected quantity
                 if (number != correctQuantities[quantityIndex]) {
                     quantitiesCorrect = false;
                 }
             }
 
+            // Advance through the array of required quantities
             quantityIndex++;
         }
     }
    
-    // if user did not select at least one correct ingredient, cannot get a correct quantities score
+    // At least one correctly purchased ingredient is required to qualify for a quantity point
     if (!hasCorrectPurchased) {
         quantitiesCorrect = false;
     }
 
-    uint8_t score = 0;
-
-    if (purchaseCorrect && quantitiesCorrect) {
-        score = 11;
-    } else if (purchaseCorrect) {
-        score = 10;
-    } else if (quantitiesCorrect) {
-        score = 1;
-    }
+    // Calculate score based on ingredient and quantity correctness
+    uint8_t score = 10 * purchaseCorrect + quantitiesCorrect;
 
     return score;
 }

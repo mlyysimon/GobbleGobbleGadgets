@@ -43,14 +43,14 @@
 /*----------------------------- Module Defines ----------------------------*/
 
 // Time durations (milliseconds)
-#define INACTIVE_TIME           20000u   // 20 seconds
-#define MESSAGE_TIME            3500u    // 3.5 seconds
-#define RESULT_TIME             4000u    // 4 seconds
-#define GAME_TICK_TIME          1000u    // 1 second
-#define GAME_TIME_LIMIT_SECONDS 100u     // 100 seconds
+#define INACTIVE_TIME           20000u   // Maximum allowed inactivity duration
+#define MESSAGE_TIME            3500u    // Kitchen message display duration
+#define RESULT_TIME             4000u    // Results message display duration
+#define GAME_TICK_TIME          1000u    // Interval between elapsed game time updates
+#define GAME_TIME_LIMIT_SECONDS 100u     // Maximum gameplay duration (seconds)
 
 // Introduction sequence
-#define NUM_INTRO_MESSAGES  4u      
+#define NUM_INTRO_MESSAGES  4u           // Number of introduction messages
 
 // Display colors
 #define KITCHEN_BG_COLOR       0xF52B     // Warm orange
@@ -551,7 +551,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
     return ReturnEvent;
 }
 
-
+/*---------------------------- Private Helpers ----------------------------*/
 /****************************************************************************
  Function
    CalculateOverallScore
