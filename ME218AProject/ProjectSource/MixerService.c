@@ -279,11 +279,7 @@ ES_Event_t RunMixerService(ES_Event_t ThisEvent) {
    (0.4 microseconds per tick).
 ****************************************************************************/
 static void Servo_SetPulseWidth(uint16_t pulseWidth_us) {
-
-    PWMOperate_SetPulseWidthOnChannel(
-        (uint16_t)((pulseWidth_us * 5) / 2),
-        MIXER_CHANNEL
-    );
+    PWMOperate_SetPulseWidthOnChannel((uint16_t)((pulseWidth_us * 5) / 2), MIXER_CHANNEL);
 }
 
 /*------------------------------ End of file ------------------------------*/
