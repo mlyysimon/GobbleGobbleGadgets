@@ -1,22 +1,26 @@
 
 /****************************************************************************
  Module
-   TreatService.c
+   OvenService.c
 
  Description
-   State machine managing the treat dispenser of the cooking game.
+   State machine managing the oven phase of the cooking game.
 
-   Controls the dispenser servo by gradually moving from the
-   load position to the drop position, pausing to release the
-   treat, and returning to the load position.
+   Handles oven button events and timed baking stages,
+   transitioning through yellow, green, and red phases.
 
-   Uses timer-driven movement steps for nonblocking servo control
-   and supports interruption during game resets.
+   Calculates the oven score based on when baking stops
+   and reports the result to GameService.
+
+   Supports manual oven shutdown and automatic completion
+   when the final baking stage expires.
 
  History
-   When           Who     What/Why
-   -------------- ---     --------
-   11/17/26       MS      Start coding
+    When           Who     What/Why
+    -------------- ---     --------
+    11/16/26       XZ      Start coding
+    11/17/26       MS      Merge and edit to fit main code
+    11/19/26       MS      Refactoring
 ****************************************************************************/
 
 /*----------------------------- Include Files -----------------------------*/
