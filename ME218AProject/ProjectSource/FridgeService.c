@@ -16,6 +16,7 @@
     When           Who     What/Why
     -------------- ---     --------
     11/16/26       MS      Start coding
+    11/18/26       MS      Refactoring
 ****************************************************************************/
 /*----------------------------- Include Files -----------------------------*/
 // This module
@@ -182,7 +183,6 @@ static uint8_t CalculateFridgeScore(void);
    Ingredient selection parameters and the fridge display
    are initialized when the fridge phase begins.
 ****************************************************************************/
-
 bool InitFridgeService(uint8_t Priority) {
   MyPriority = Priority;
   CurrentState = FRIDGE_INACTIVE;
@@ -239,7 +239,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
     /*----------------------- Global Event Handlers ------------------------*/
 
-    // On reset, stop fridge timers and clear the display.
+    // On reset, stop fridge timers, clear the display, and return to inactive state.
     if (ThisEvent.EventType == ES_MOVE_STATE && ThisEvent.EventParam == FRIDGE_INACTIVE) {
         ES_Timer_StopTimer(F_MESSAGE_TIMER);
         ES_Timer_StopTimer(F_QUANTITY_TIMER);
