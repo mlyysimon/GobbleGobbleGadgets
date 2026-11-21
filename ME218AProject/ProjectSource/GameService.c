@@ -474,7 +474,7 @@ ES_Event_t RunGameService(ES_Event_t ThisEvent) {
 
                         // Bad ingredient, good quantity, oven green
                         case 21:
-                            KitchenDisplay_ShowMessage("Score: -**\nIt's cooked well, but added something strange?");
+                            KitchenDisplay_ShowMessage("Score: -**\nIt's cooked well, but something strange was added?");
                             break;
 
                         // Bad ingredient, good quantity, oven red

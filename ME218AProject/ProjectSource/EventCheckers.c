@@ -23,6 +23,7 @@
    11/14/26       CG      Door checker
    11/15/26       MS      Adding button and joystick event checkers
    11/17/26       MS      Merged code
+   11/20/26       MS      Refactoring
 ****************************************************************************/
 
 /*----------------------------- Include Files -----------------------------*/
