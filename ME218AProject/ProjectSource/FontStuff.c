@@ -1,7 +1,35 @@
+/****************************************************************************
+ Module
+   FontStuff.c
+
+ Description
+   Provides an 8x8 bitmap font for text rendering on the
+   kitchen and fridge LCD displays.
+
+   Stores bitmap patterns for printable ASCII characters
+   and provides a function to retrieve individual glyph rows.
+
+   Used by LCD_HAL to draw characters with proportional
+   spacing and configurable scaling.
+
+ History
+    When           Who     What/Why
+   -------------- ---     --------
+   11/16/26       MS      Changed font library to use 8x8 chars
+****************************************************************************/
+
+/*----------------------------- Include Files -----------------------------*/
 #include <xc.h>
 #include "FontStuff.h"
 
-// constant 8x8 letters 
+/*----------------------------- Module Data -------------------------------*/
+
+// 8x8 bitmap font for printable ASCII characters (32-126).
+// Each character contains 8 bytes, with one byte per pixel row.
+// Each bit represents whether the corresponding pixel is lit.
+//
+// Character indices are offset by 32 to align ASCII values
+// with the beginning of the font array.
 static const uint8_t font8x8_basic[95][8] = {
     { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},   // U+0020 (space)
     { 0x18, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x18, 0x00},   // U+0021 (!)
@@ -100,15 +128,41 @@ static const uint8_t font8x8_basic[95][8] = {
     { 0x6E, 0x3B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},   // U+007E (~)
 };
 
+/****************************************************************************
+ Function
+   getFontLine
+
+ Parameters
+   data: ASCII character whose bitmap row is requested
+   line_num: Row index within the 8x8 char (0-7)
+
+ Returns
+   uint8_t: Bitmap data for the requested character row,
+            or zero for invalid parameters
+
+ Description
+   Retrieves one row of an 8x8 ASCII character bitmap.
+
+   Validates that the character is within the printable
+   ASCII range and that the requested row is valid.
+
+   Converts the ASCII value into a font table index by
+   subtracting 32, then returns the corresponding row.
+
+   Each bit in the returned byte represents one pixel
+   in the character's bitmap.
+****************************************************************************/
+/*----------------------------- Module Code -------------------------------*/
 uint8_t getFontLine(unsigned char data, int line_num) {
-    //check input parameters
+    
+    // Check input parameters
     if (data < 32 || data > 126 || line_num < 0 || line_num >= 8) {
         return 0;
     }
 
-    // shift index by 32
+    // Shift index by 32
     const uint8_t index = data - 32;
 
-    //return the requested row
+    // Return the requested row
     return font8x8_basic[index][line_num];
 }//<=============================================================================
