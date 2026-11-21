@@ -4,10 +4,10 @@
 
  Description
    Detects user inputs and generates Events and Services
-   Framework events for the GobbleGobbleGadgets application.
+   Framework events.
 
-   Monitors terminal keystrokes, button presses, joystick
-   movement, and fridge door state changes.
+   Monitors button presses, joystick movement, and fridge 
+   door state changes.
 
    Uses edge detection to prevent repeated events while
    an input remains active.
@@ -181,7 +181,7 @@ bool CheckJoystick(void) {
   
   // Broadcast the detected direction
   } else if (joystickReady && currentDirection != JOY_CENTER) {
-      ES_Event_t ThisEvent;
+    ES_Event_t ThisEvent;
     ThisEvent.EventType = ES_JOYSTICK;
     ThisEvent.EventParam = currentDirection;
     EventDetected = ES_PostAll(ThisEvent);

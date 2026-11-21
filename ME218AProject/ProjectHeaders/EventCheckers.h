@@ -3,10 +3,10 @@
    EventCheckers.h
 
  Description
-   Public interface for the GobbleGobbleGadgets event checkers.
+   Public interface for the event checkers.
 
-   Declares functions that detect terminal keystrokes, button
-   presses, joystick movements, and fridge door state changes.
+   Declares functions that detect button presses, joystick movements, 
+   and fridge door state changes.
 
    These functions generate events for the Events and
    Services Framework.
