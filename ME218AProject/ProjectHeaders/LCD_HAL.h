@@ -41,7 +41,7 @@ typedef struct {
     uint16_t width;             // Bitmap width in pixels
     uint16_t height;            // Bitmap height in pixels
     const uint16_t *runs;       // Alternating pixel count and color info array
-    uint16_t runCount;          // Numbre of count/color pairs
+    uint16_t runCount;          // Number of count/color pairs
 } LCD_Bitmap_t;
 
 /*------------------------- Function Prototypes ---------------------------*/
@@ -50,7 +50,7 @@ typedef struct {
    LCD_GPIOInit
 
  Parameters
-   Which_KCSPin: GPIO pin assigned to the kitchen display CS
+   Which_KCSPin: GPIO pin assigned to the kitchen display CSq
    Which_FCSPin: GPIO pin assigned to the fridge display CS
    Which_DCPin: Shared GPIO pin assigned to data/command control
 
@@ -129,25 +129,33 @@ bool LCD_Init(LCD_Display_t WhichDisplay);
 ****************************************************************************/
 bool LCD_DrawPixel(LCD_Display_t WhichDisplay, uint16_t x, uint16_t y, uint16_t color);
 
+
 /****************************************************************************
  Function
-   LCD_FillScreen
+   LCD_FillRectangle
 
  Parameters
-   WhichDisplay: Display to fill
+   WhichDisplay: Display on which to draw the rectangle
+   xStart: Leftmost pixel coordinate
+   yStart: Topmost pixel coordinate
+   xEnd: Rightmost pixel coordinate
+   yEnd: Bottommost pixel coordinate
    color: Fill color in RGB565 format
 
  Returns
-   bool: True if the drawing operation is valid,
+   bool: True if the drawing parameters are valid,
          false otherwise
 
  Description
-   Fills the entire selected LCD with a single color.
+   Draws a filled rectangle using the specified RGB565 color.
 
-   Retrieves the display dimensions based on its orientation
-   and calls LCD_FillRectangle to cover the full screen.
+   Validates the display and rectangle coordinates, then
+   configures the LCD address window for the drawing region.
 
-   Supports both landscape and portrait display layouts.
+   Sends the color as two bytes per pixel over SPI,
+   keeping the display selected throughout the pixel transfer.
+
+   Completes the transmission before deselecting the display.
 ****************************************************************************/
 bool LCD_FillRectangle(LCD_Display_t WhichDisplay, uint16_t xStart, uint16_t yStart, uint16_t xEnd, uint16_t yEnd, uint16_t color);
 

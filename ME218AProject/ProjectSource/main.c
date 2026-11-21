@@ -1,21 +1,36 @@
 /****************************************************************************
  Module
-     main.c
- Description
-     starter main() function for Events and Services Framework applications
- Notes
+   main.c
 
-*****************************************************************************/
+ Description
+   Main entry point for the ME218A project application.
+
+   Initializes the PIC32 hardware, SPI communication, LCD displays,
+   joystick, buttons, IR sensors, and servo motors.
+
+   Configures all hardware before initializing and running
+   the Events and Services Framework.
+
+   Handles framework initialization and runtime errors.
+****************************************************************************/
+/*----------------------------- Include Files -----------------------------*/
+
+// Standard Libraries
 #include <stdbool.h>
 #include <assert.h>
 
+// Events and Services Framework
 #include "ES_Framework.h"
 #include "ES_Port.h"
+
+// Hardware Abstraction Layers
 #include "PIC32_SPI_HAL.h"
 #include "Joystick_HAL.h"
 #include "Button_HAL.h"
 #include "LCD_HAL.h"
 #include "IR_HAL.h"
+
+// Services with Hardware Initialization
 #include "MixerService.h"
 #include "TreatService.h"
 

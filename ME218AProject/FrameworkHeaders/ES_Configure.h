@@ -258,16 +258,17 @@ typedef enum
   ES_INIT,                  /* used to transition from initial pseudo-state */
   ES_TIMEOUT,               /* signals that the timer has expired */
   ES_SHORT_TIMEOUT,         /* signals that a short timer has expired */
+  
   /* User-defined events start here */
   ES_NEW_KEY,               /* signals a new key received from terminal */
-  ES_BUTTON,
-  ES_JOYSTICK,
-  ES_MOVE_STATE,
-  ES_USER_ACTIVITY,
-  ES_SCORE,
-  ES_DOOR_OPEN,
-  ES_DOOR_CLOSED,
-  ES_TREAT_DISPENSE
+  ES_BUTTON,                // Button input event
+  ES_JOYSTICK,              // Joystick deflection event
+  ES_MOVE_STATE,            // Requesting a game state transition
+  ES_USER_ACTIVITY,         // User interaction detected for inactivity tracking
+  ES_SCORE,                 // Update game score
+  ES_DOOR_OPEN,             // Fridge door opened
+  ES_DOOR_CLOSED,           // Fridge door closed
+  ES_TREAT_DISPENSE         // Request dispensing of treat
 }ES_EventType_t;
 
 /****************************************************************************/
@@ -302,7 +303,7 @@ typedef enum
 
 /****************************************************************************/
 // This is the list of event checking functions
-#define EVENT_CHECK_LIST Check4Keystroke, CheckButton, CheckJoystick, CheckDoor
+#define EVENT_CHECK_LIST CheckButton, CheckJoystick, CheckDoor
 
 /****************************************************************************/
 // These are the definitions for the post functions to be executed when the
@@ -335,15 +336,26 @@ typedef enum
 // the timer number matches where the timer event will be routed
 // These symbolic names should be changed to be relevant to your application
 
+// GameService timers
 #define INACTIVITY_TIMER 0
 #define MESSAGE_TIMER 1
+
+// FridgeService timers
 #define F_MESSAGE_TIMER 2
 #define F_QUANTITY_TIMER 3
+
+// MixerService and OvenService timers
 #define MIXER_TIMER 4
 #define OVEN_TIMER 5
+
+// GameService result timer
 #define RESULT_TIMER 6
+
+// TreatService timers
 #define TREAT_STEP_TIMER 7
 #define TREAT_PAUSE_TIMER 8
+
+// GameService elapsed-time timer
 #define GAME_TIMER 9
 
 #endif /* ES_CONFIGURE_H */
