@@ -433,11 +433,8 @@ static void DrawIngredientBorder(uint8_t ingredient, const bool purchased[]) {
     // Determine the border color based on selected ingredient or purchased status
     uint16_t outline = (ingredient == selectedIngredient) ? FRIDGE_SELECTED : purchased[ingredient] ? FRIDGE_BOUGHT_BORDER : FRIDGE_BORDER;
 
-    // Draw the border from top -> bottom -> left -> right
-    LCD_FillRectangle(LCD_FRIDGE, x0, y0, x1, y0 + 2, outline);
-    LCD_FillRectangle(LCD_FRIDGE, x0, y1 - 2, x1, y1, outline);
-    LCD_FillRectangle(LCD_FRIDGE, x0, y0 + 3, x0 + 2, y1 - 3, outline);
-    LCD_FillRectangle(LCD_FRIDGE, x1 - 2, y0 + 3, x1, y1 - 3, outline);
+    // Draw the 3-pixel border around the ingredient tile
+    LCD_DrawOutlineRectangle(LCD_FRIDGE, x0, y0, x1, y1, outline, 3);
 }
 
 /****************************************************************************
@@ -581,9 +578,6 @@ static void DrawChoiceBorder(bool isContinue) {
     // Determine the border color based on selection status
     uint16_t outline = isContinue == continueSelected ? FRIDGE_SELECTED : FRIDGE_BORDER;
 
-    // Draw the border from top -> bottom -> left -> right
-    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y0, CHOICE_X1, y0 + 2, outline);
-    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y1 - 2, CHOICE_X1, y1, outline);
-    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X0, y0 + 3, CHOICE_X0 + 2, y1 - 3, outline);
-    LCD_FillRectangle(LCD_FRIDGE, CHOICE_X1 - 2, y0 + 3, CHOICE_X1, y1 - 3, outline);
+    // Draw the 3-pixel border around the menu option
+    LCD_DrawOutlineRectangle(LCD_FRIDGE, CHOICE_X0, y0, CHOICE_X1, y1, outline, 3);
 }

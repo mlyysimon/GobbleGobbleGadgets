@@ -246,7 +246,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
 
         // Skip the screen clear if the fridge is already inactive.
         if (CurrentState != FRIDGE_INACTIVE) {
-            LCD_FillScreen(LCD_FRIDGE, 0x0000);
+            LCD_Blackout(LCD_FRIDGE);
         }
 
         CurrentState = FRIDGE_INACTIVE;
@@ -584,7 +584,7 @@ ES_Event_t RunFridgeService(ES_Event_t ThisEvent) {
                     PostGameService(GameEvent);
 
                     // Clear the fridge display
-                    LCD_FillScreen(LCD_FRIDGE, 0x0000);
+                    LCD_Blackout(LCD_FRIDGE);
                 }
                     break;
 
